@@ -9,6 +9,7 @@
 
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
     <header>
@@ -23,130 +24,149 @@
             <p>Upload your documents and customize your print settings.</p>
         </section>
 
-        <!-- Document Upload -->
-        <section class="card">
+        <div class="workspace">
 
-            <h2>Upload Document</h2>
+            <!-- LEFT SIDE -->
+            <div class="left-panel">
 
-            <div class="upload-box">
+                <section class="card">
 
-                <div class="upload-icon">📄</div>
+                    <h2>Upload Document</h2>
 
-                <h3>Choose your document</h3>
+                    <div class="upload-box">
 
-                <p>PDF, DOC or DOCX files</p>
+                        <div class="upload-icon">📄</div>
 
-                <input
-                    type="file"
-                    id="fileInput"
-                    accept=".pdf,.doc,.docx"
-                >
+                        <h3>Choose your document</h3>
+                        <p>PDF, DOC or DOCX files</p>
 
-                <label for="fileInput" class="upload-button">
-                    Browse Files
-                </label>
+                        <input
+                            type="file"
+                            id="fileInput"
+                            accept=".pdf,.doc,.docx"
+                        >
 
-                <p id="fileName">No file selected</p>
+                        <label for="fileInput" class="upload-button">
+                            Browse Files
+                        </label>
+
+                        <p id="fileName">No file selected</p>
+
+                    </div>
+
+                </section>
+
+                <section class="card">
+
+                    <h2>Print Settings</h2>
+
+                    <div class="setting-group">
+
+                        <label for="paperSize">Paper Size</label>
+
+                        <select id="paperSize">
+                            <option value="All">Original Size</option>
+                            <option value="A4">A4</option>
+                            <option value="A3">A3</option>
+                            <option value="Letter">Letter</option>
+                        </select>
+
+                    </div>
+
+                    <div class="setting-group">
+
+                        <label for="pageSelection">Page Selection</label>
+
+                        <select id="pageSelection">
+                            <option value="All">All Pages</option>
+                            <option value="Odd">Odd Pages</option>
+                            <option value="Even">Even Pages</option>
+                            <option value="Custom">Customize Pages</option>
+                        </select>
+
+                    </div>
+
+                    <!-- JavaScript creates custom input here -->
+                    <div id="customPageContainer"></div>
+
+                    <div class="setting-group">
+
+                        <label for="printColor">Print Color</label>
+
+                        <select id="printColor">
+                            <option value="BW">Black & White</option>
+                            <option value="Color">Color</option>
+                        </select>
+
+                    </div>
+
+                    <div class="setting-group">
+
+                        <label for="printSide">Print Side</label>
+
+                        <select id="printSide">
+                            <option value="Single">Single Side</option>
+                            <option value="Double">Double Side</option>
+                        </select>
+
+                    </div>
+
+                </section>
+
+                <section class="card">
+
+                    <h2>Order Summary</h2>
+
+                    <p id="summaryFile">Document: Not selected</p>
+                    <p id="summaryPaper">Paper Size: Original Size</p>
+                    <p id="summaryPages">Pages: All Pages</p>
+                    <p id="summaryColor">Print Color: Black & White</p>
+                    <p id="summarySide">Print Side: Single Side</p>
+                    <p id="summaryTotalPages">Selected Pages: 0</p>
+
+                    <h3>Estimated Price: ৳0</h3>
+
+                </section>
+
+                <button class="submit-button" id="submitButton">
+                    Continue
+                </button>
 
             </div>
 
-        </section>
 
-        <!-- Document Preview -->
-        <section class="card" id="previewSection" hidden>
+            <!-- RIGHT SIDE -->
+            <section class="card preview-panel" id="previewSection">
 
-            <h2>Document Preview</h2>
+                <div class="preview-heading">
+                    <div>
+                        <h2>Document Preview</h2>
+                        <p id="previewInfo">Upload a PDF to see preview.</p>
+                    </div>
+                </div>
 
-            <p id="previewInfo">Select a document to preview.</p>
+                <div class="fit-controls">
 
-            <div id="previewContainer"></div>
+                    <label for="pageFit">Page Fit</label>
 
-        </section>
+                    <select id="pageFit">
+                        <option value="page">Fit to Page</option>
+                        <option value="width">Fit Width</option>
+                        <option value="actual">Actual Size</option>
+                    </select>
 
-        <!-- Print Settings -->
-        <section class="card">
+                </div>
 
-            <h2>Print Settings</h2>
+                <div id="previewMessage">
+                    <div class="empty-icon">📑</div>
+                    <p>Your document preview will appear here.</p>
+                </div>
 
-            <div class="setting-group">
+                <div id="previewContainer"></div>
 
-                <label for="paperSize">Paper Size</label>
+            </section>
 
-                <select id="paperSize">
-
-                    <option value="All">All</option>
-                    <option value="A4">A4</option>
-                    <option value="A3">A3</option>
-                    <option value="Letter">Letter</option>
-
-                </select>
-
-            </div>
-
-            <div class="setting-group">
-
-                <label for="pageSelection">Page Selection</label>
-
-                <select id="pageSelection">
-
-                    <option value="All">All Pages</option>
-                    <option value="Odd">Odd Pages</option>
-                    <option value="Even">Even Pages</option>
-                    <option value="Custom">Customize Pages</option>
-
-                </select>
-
-            </div>
-
-            <!-- JavaScript will create custom page input here -->
-            <div id="customPageContainer"></div>
-
-            <div class="setting-group">
-
-                <label for="printColor">Print Color</label>
-
-                <select id="printColor">
-
-                    <option value="BW">Black & White</option>
-                    <option value="Color">Color</option>
-
-                </select>
-
-            </div>
-
-            <div class="setting-group">
-
-                <label for="printSide">Print Side</label>
-
-                <select id="printSide">
-
-                    <option value="Single">Single Side</option>
-                    <option value="Double">Double Side</option>
-
-                </select>
-
-            </div>
-
-        </section>
-
-        <!-- Order Summary -->
-        <section class="card">
-
-            <h2>Order Summary</h2>
-
-            <p id="summaryFile">Document: Not selected</p>
-            <p id="summaryPaper">Paper Size: All</p>
-            <p id="summaryPages">Pages: All Pages</p>
-            <p id="summaryColor">Print Color: Black & White</p>
-            <p id="summarySide">Print Side: Single Side</p>
-
-            <h3>Estimated Price: ৳0</h3>
-
-        </section>
-
-        <button class="submit-button" id="submitButton">
-            Continue
-        </button>
+        </div>
 
     </main>
 

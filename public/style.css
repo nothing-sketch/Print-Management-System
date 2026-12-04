@@ -14,7 +14,7 @@ body {
 header {
     background: #172554;
     color: white;
-    padding: 20px 8%;
+    padding: 20px 6%;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -25,13 +25,13 @@ header h2 {
 }
 
 .container {
-    max-width: 900px;
-    margin: 40px auto;
+    max-width: 1450px;
+    margin: 35px auto;
     padding: 20px;
 }
 
 .welcome {
-    margin-bottom: 30px;
+    margin-bottom: 25px;
 }
 
 .welcome h1 {
@@ -43,11 +43,24 @@ header h2 {
     color: #666;
 }
 
+/* MAIN TWO COLUMN LAYOUT */
+
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(320px, 0.85fr) minmax(400px, 1.15fr);
+    gap: 25px;
+    align-items: start;
+}
+
+.left-panel {
+    min-width: 0;
+}
+
 .card {
     background: white;
-    padding: 25px;
+    padding: 24px;
     border-radius: 12px;
-    margin-bottom: 25px;
+    margin-bottom: 22px;
     box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
 }
 
@@ -55,10 +68,12 @@ header h2 {
     margin-bottom: 20px;
 }
 
+/* UPLOAD */
+
 .upload-box {
     border: 2px dashed #9ca3af;
     border-radius: 10px;
-    padding: 35px 15px;
+    padding: 30px 15px;
     text-align: center;
 }
 
@@ -90,6 +105,8 @@ header h2 {
     background: #1d4ed8;
 }
 
+/* SETTINGS */
+
 .setting-group {
     display: flex;
     flex-direction: column;
@@ -97,52 +114,98 @@ header h2 {
     gap: 8px;
 }
 
-.setting-group label {
+.setting-group label,
+.fit-controls label {
     font-weight: bold;
 }
 
 .setting-group select,
-.custom-page-input {
+.custom-page-input,
+.fit-controls select {
     padding: 12px;
     border: 1px solid #ccc;
     border-radius: 7px;
     background: white;
     width: 100%;
-    font-size: 15px;
+    font-size: 14px;
 }
+
+/* CUSTOM PAGE INPUT */
 
 .custom-page-box {
     background: #f8fafc;
-    padding: 18px;
+    padding: 16px;
     border-radius: 8px;
     margin-bottom: 20px;
     border: 1px solid #dbeafe;
 }
 
+.custom-page-box label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
 .custom-page-box p {
-    font-size: 13px;
+    font-size: 12px;
     color: #64748b;
     margin-top: 8px;
 }
 
-#previewInfo {
-    color: #64748b;
-    margin-bottom: 15px;
+.custom-error {
+    color: #dc2626 !important;
 }
+
+/* PREVIEW PANEL */
+
+.preview-panel {
+    position: sticky;
+    top: 20px;
+    min-height: 600px;
+    margin-bottom: 22px;
+}
+
+.preview-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.preview-heading h2 {
+    margin-bottom: 8px;
+}
+
+.preview-heading p {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.fit-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.fit-controls select {
+    max-width: 180px;
+}
+
+/* PREVIEW CARDS */
 
 #previewContainer {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
 }
 
 .preview-card {
-    background: #f8fafc;
+    background: #f1f5f9;
     padding: 12px;
-    border-radius: 8px;
+    border-radius: 9px;
     text-align: center;
     border: 1px solid #e2e8f0;
-    overflow: hidden;
+    min-width: 0;
 }
 
 .preview-page {
@@ -153,33 +216,58 @@ header h2 {
     display: flex;
     justify-content: center;
     align-items: center;
-    overflow: hidden;
+    overflow: auto;
+    position: relative;
+    max-width: 100%;
 }
 
 .preview-page canvas {
     display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+    flex-shrink: 0;
 }
 
 .preview-card p {
     font-size: 13px;
     color: #475569;
+    font-weight: bold;
 }
 
-.price-section h3 {
-    color: #2563eb;
-    margin-top: 15px;
+/* EMPTY PREVIEW */
+
+#previewMessage {
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: #94a3b8;
+    text-align: center;
+    gap: 12px;
 }
+
+.empty-icon {
+    font-size: 55px;
+}
+
+/* SUMMARY */
 
 #summaryFile,
 #summaryPaper,
 #summaryPages,
 #summaryColor,
-#summarySide {
+#summarySide,
+#summaryTotalPages {
     margin-bottom: 12px;
+    font-size: 14px;
 }
+
+.price-section h3,
+.card h3 {
+    color: #2563eb;
+    margin-top: 15px;
+}
+
+/* BUTTON */
 
 .submit-button {
     width: 100%;
@@ -206,10 +294,27 @@ footer {
     display: none !important;
 }
 
-@media (max-width: 600px) {
+/* RESPONSIVE */
+
+@media (max-width: 950px) {
+
+    .workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .preview-panel {
+        position: static;
+        grid-row: 1;
+        min-height: auto;
+    }
+
+}
+
+@media (max-width: 550px) {
 
     .container {
         margin: 20px auto;
+        padding: 12px;
     }
 
     .welcome h1 {
@@ -217,7 +322,16 @@ footer {
     }
 
     #previewContainer {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: 1fr;
+    }
+
+    .fit-controls {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .fit-controls select {
+        max-width: none;
     }
 
 }
