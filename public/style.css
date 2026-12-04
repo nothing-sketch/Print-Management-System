@@ -25,7 +25,7 @@ header h2 {
 }
 
 .container {
-    max-width: 850px;
+    max-width: 900px;
     margin: 40px auto;
     padding: 20px;
 }
@@ -43,19 +43,15 @@ header h2 {
     color: #666;
 }
 
-.upload-section,
-.settings-section,
-.price-section {
+.card {
     background: white;
     padding: 25px;
     border-radius: 12px;
     margin-bottom: 25px;
-    box-shadow: 0 3px 12px rgba(0,0,0,0.05);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
 }
 
-.upload-section h2,
-.settings-section h2,
-.price-section h2 {
+.card h2 {
     margin-bottom: 20px;
 }
 
@@ -105,16 +101,84 @@ header h2 {
     font-weight: bold;
 }
 
-.setting-group select {
+.setting-group select,
+.custom-page-input {
     padding: 12px;
     border: 1px solid #ccc;
     border-radius: 7px;
     background: white;
+    width: 100%;
+    font-size: 15px;
+}
+
+.custom-page-box {
+    background: #f8fafc;
+    padding: 18px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 1px solid #dbeafe;
+}
+
+.custom-page-box p {
+    font-size: 13px;
+    color: #64748b;
+    margin-top: 8px;
+}
+
+#previewInfo {
+    color: #64748b;
+    margin-bottom: 15px;
+}
+
+#previewContainer {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 18px;
+}
+
+.preview-card {
+    background: #f8fafc;
+    padding: 12px;
+    border-radius: 8px;
+    text-align: center;
+    border: 1px solid #e2e8f0;
+    overflow: hidden;
+}
+
+.preview-page {
+    background: white;
+    margin: 0 auto 10px;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+}
+
+.preview-page canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.preview-card p {
+    font-size: 13px;
+    color: #475569;
 }
 
 .price-section h3 {
     color: #2563eb;
     margin-top: 15px;
+}
+
+#summaryFile,
+#summaryPaper,
+#summaryPages,
+#summaryColor,
+#summarySide {
+    margin-bottom: 12px;
 }
 
 .submit-button {
@@ -138,7 +202,12 @@ footer {
     color: #777;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 @media (max-width: 600px) {
+
     .container {
         margin: 20px auto;
     }
@@ -146,4 +215,9 @@ footer {
     .welcome h1 {
         font-size: 24px;
     }
+
+    #previewContainer {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
 }

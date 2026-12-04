@@ -4,7 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Printora - Print Management</title>
+
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,71 +23,125 @@
             <p>Upload your documents and customize your print settings.</p>
         </section>
 
-        <section class="upload-section">
+        <!-- Document Upload -->
+        <section class="card">
+
             <h2>Upload Document</h2>
 
             <div class="upload-box">
-                <div class="upload-icon">📄</div>
-                <h3>Choose your document</h3>
-                <p>PDF or DOC/DOCX files</p>
 
-                <input type="file" id="fileInput"
-                    accept=".pdf,.doc,.docx">
+                <div class="upload-icon">📄</div>
+
+                <h3>Choose your document</h3>
+
+                <p>PDF, DOC or DOCX files</p>
+
+                <input
+                    type="file"
+                    id="fileInput"
+                    accept=".pdf,.doc,.docx"
+                >
 
                 <label for="fileInput" class="upload-button">
                     Browse Files
                 </label>
 
                 <p id="fileName">No file selected</p>
+
             </div>
+
         </section>
 
-        <section class="settings-section">
+        <!-- Document Preview -->
+        <section class="card" id="previewSection" hidden>
+
+            <h2>Document Preview</h2>
+
+            <p id="previewInfo">Select a document to preview.</p>
+
+            <div id="previewContainer"></div>
+
+        </section>
+
+        <!-- Print Settings -->
+        <section class="card">
 
             <h2>Print Settings</h2>
 
             <div class="setting-group">
+
                 <label for="paperSize">Paper Size</label>
+
                 <select id="paperSize">
+
                     <option value="All">All</option>
                     <option value="A4">A4</option>
                     <option value="A3">A3</option>
                     <option value="Letter">Letter</option>
+
                 </select>
+
             </div>
 
             <div class="setting-group">
+
                 <label for="pageSelection">Page Selection</label>
+
                 <select id="pageSelection">
+
                     <option value="All">All Pages</option>
                     <option value="Odd">Odd Pages</option>
                     <option value="Even">Even Pages</option>
                     <option value="Custom">Customize Pages</option>
+
                 </select>
+
             </div>
 
+            <!-- JavaScript will create custom page input here -->
+            <div id="customPageContainer"></div>
+
             <div class="setting-group">
+
                 <label for="printColor">Print Color</label>
+
                 <select id="printColor">
+
                     <option value="BW">Black & White</option>
                     <option value="Color">Color</option>
+
                 </select>
+
             </div>
 
             <div class="setting-group">
+
                 <label for="printSide">Print Side</label>
+
                 <select id="printSide">
+
                     <option value="Single">Single Side</option>
                     <option value="Double">Double Side</option>
+
                 </select>
+
             </div>
 
         </section>
 
-        <section class="price-section">
+        <!-- Order Summary -->
+        <section class="card">
+
             <h2>Order Summary</h2>
-            <p>Upload a document to configure your print order.</p>
+
+            <p id="summaryFile">Document: Not selected</p>
+            <p id="summaryPaper">Paper Size: All</p>
+            <p id="summaryPages">Pages: All Pages</p>
+            <p id="summaryColor">Print Color: Black & White</p>
+            <p id="summarySide">Print Side: Single Side</p>
+
             <h3>Estimated Price: ৳0</h3>
+
         </section>
 
         <button class="submit-button" id="submitButton">
@@ -98,6 +154,7 @@
         <p>Printora - Print Management System</p>
     </footer>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="script.js"></script>
 
 </body>
