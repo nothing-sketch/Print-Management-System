@@ -1,9 +1,13 @@
+
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Printora - Print Management</title>
+
     <link rel="stylesheet" href="style.css">
 </head>
 
@@ -26,12 +30,17 @@
             <!-- LEFT PANEL -->
             <div class="left-panel">
 
+                <!-- UPLOAD -->
                 <section class="card">
+
                     <h2>Upload Document</h2>
 
                     <div class="upload-box">
+
                         <div class="upload-icon">📄</div>
+
                         <h3>Choose your document</h3>
+
                         <p>PDF, DOC or DOCX files</p>
 
                         <input
@@ -40,103 +49,189 @@
                             accept=".pdf,.doc,.docx"
                         >
 
-                        <label for="fileInput" class="upload-button">
+                        <label
+                            for="fileInput"
+                            class="upload-button"
+                        >
                             Browse Files
                         </label>
 
                         <p id="fileName">No file selected</p>
+
+                        <p id="uploadStatus">
+                            No file uploaded.
+                        </p>
+
                     </div>
+
                 </section>
 
+                <!-- PRINT SETTINGS -->
                 <section class="card">
+
                     <h2>Print Settings</h2>
 
                     <div class="setting-group">
-                        <label for="paperSize">Paper Size</label>
+
+                        <label for="paperSize">
+                            Paper Size
+                        </label>
+
                         <select id="paperSize">
                             <option value="All">Original Size</option>
                             <option value="A4">A4</option>
                             <option value="A3">A3</option>
                             <option value="Letter">Letter</option>
                         </select>
+
                     </div>
 
                     <div class="setting-group">
-                        <label for="pageSelection">Page Selection</label>
+
+                        <label for="pageSelection">
+                            Page Selection
+                        </label>
+
                         <select id="pageSelection">
+
                             <option value="All">All Pages</option>
                             <option value="Odd">Odd Pages</option>
                             <option value="Even">Even Pages</option>
                             <option value="Custom">Customize Pages</option>
+
                         </select>
+
                     </div>
 
                     <div id="customPageContainer"></div>
 
                     <div class="setting-group">
-                        <label for="printColor">Print Color</label>
+
+                        <label for="printColor">
+                            Print Color
+                        </label>
+
                         <select id="printColor">
+
                             <option value="BW">Black & White</option>
                             <option value="Color">Color</option>
+
                         </select>
+
                     </div>
 
                     <div class="setting-group">
-                        <label for="printSide">Print Side</label>
+
+                        <label for="printSide">
+                            Print Side
+                        </label>
+
                         <select id="printSide">
+
                             <option value="Single">Single Side</option>
                             <option value="Double">Double Side</option>
+
                         </select>
+
                     </div>
+
                 </section>
 
+                <!-- ORDER SUMMARY -->
                 <section class="card">
+
                     <h2>Order Summary</h2>
 
-                    <p id="summaryFile">Document: Not selected</p>
-                    <p id="summaryPaper">Paper Size: Original Size</p>
-                    <p id="summaryPages">Pages: All Pages</p>
-                    <p id="summaryColor">Print Color: Black & White</p>
-                    <p id="summarySide">Print Side: Single Side</p>
-                    <p id="summaryTotalPages">Selected Pages: 0</p>
+                    <p id="summaryFile">
+                        Document: Not selected
+                    </p>
 
-                    <h3>Estimated Price: ৳0</h3>
+                    <p id="summaryPaper">
+                        Paper Size: Original Size
+                    </p>
+
+                    <p id="summaryPages">
+                        Pages: All Pages
+                    </p>
+
+                    <p id="summaryColor">
+                        Print Color: Black & White
+                    </p>
+
+                    <p id="summarySide">
+                        Print Side: Single Side
+                    </p>
+
+                    <p id="summaryTotalPages">
+                        Selected Pages: 0
+                    </p>
+
+                    <h3 id="estimatedPrice">
+                        Estimated Price: ৳0
+                    </h3>
+
                 </section>
 
-                <button class="submit-button" id="submitButton">
+                <button
+                    class="submit-button"
+                    id="submitButton"
+                >
                     Continue
                 </button>
 
             </div>
 
-            <!-- RIGHT PANEL: MULTI-PAGE PREVIEW -->
+            <!-- RIGHT PANEL: PREVIEW -->
             <section class="card preview-panel">
 
                 <div class="preview-heading">
+
                     <div>
+
                         <h2>Document Preview</h2>
+
                         <p id="previewInfo">
                             Upload a PDF to see preview.
                         </p>
+
                     </div>
+
                 </div>
 
                 <div class="fit-controls">
-                    <label for="pageFit">Page Fit</label>
+
+                    <label for="pageFit">
+                        Page Fit
+                    </label>
 
                     <select id="pageFit">
-                        <option value="page">Fit to Page</option>
-                        <option value="width">Fit Width</option>
-                        <option value="actual">Actual Size (bounded)</option>
+
+                        <option value="page">
+                            Fit to Page
+                        </option>
+
+                        <option value="width">
+                            Fit Width
+                        </option>
+
+                        <option value="actual">
+                            Actual Size (bounded)
+                        </option>
+
                     </select>
+
                 </div>
 
-                <!-- All selected pages appear vertically here -->
                 <div id="previewStage">
 
                     <div id="previewMessage">
+
                         <div class="empty-icon">📑</div>
-                        <p>Your document preview will appear here.</p>
+
+                        <p>
+                            Your document preview will appear here.
+                        </p>
+
                     </div>
 
                     <div id="previewPages"></div>
@@ -150,11 +245,15 @@
     </main>
 
     <footer>
+
         <p>Printora - Print Management System</p>
+
     </footer>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
     <script src="script.js"></script>
 
 </body>
+
 </html>

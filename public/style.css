@@ -388,3 +388,47 @@ footer {
 .custom-back-button:hover {
     background: #cbd5e1;
 }
+
+#uploadStatus {
+    margin-top: 10px;
+    font-size: 13px;
+    color: #475569;
+    overflow-wrap: anywhere;
+}
+
+.preview-page {
+    background: white;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+    flex-shrink: 0;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+}
+
+.preview-page canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.preview-page.grayscale canvas {
+    filter: grayscale(100%);
+}
+
+.custom-back-button {
+    margin-top: 12px;
+    padding: 9px 13px;
+    background: #e2e8f0;
+    color: #172554;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.custom-back-button:hover {
+    background: #cbd5e1;
+}

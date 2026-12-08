@@ -1,5 +1,7 @@
+
 const fileInput = document.getElementById("fileInput");
 const fileName = document.getElementById("fileName");
+const uploadStatus = document.getElementById("uploadStatus");
 
 const paperSize = document.getElementById("paperSize");
 const pageSelection = document.getElementById("pageSelection");
@@ -14,10 +16,16 @@ const previewMessage = document.getElementById("previewMessage");
 const previewPages = document.getElementById("previewPages");
 const previewStage = document.getElementById("previewStage");
 
+const submitButton = document.getElementById("submitButton");
+const estimatedPrice = document.getElementById("estimatedPrice");
+
 let selectedFile = null;
 let pdfDocument = null;
 let selectedPages = [];
 let renderVersion = 0;
+
+let serverUploadSuccessful = false;
+let serverFileInfo = null;
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -35,51 +43,83 @@ fileInput.addEventListener("change", async function () {
 
     selectedFile = file;
 
+    pdfDocument = null;
+    selectedPages = [];
+
+    serverUploadSuccessful = false;
+    serverFileInfo = null;
+
+    renderVersion++;
+
+    previewPages.innerHTML = "";
+    customPageContainer.innerHTML = "";
+
+    pageSelection.value = "All";
+
     fileName.innerText = file.name;
 
     document.getElementById("summaryFile").innerText =
         "Document: " + file.name;
 
-    pdfDocument = null;
-    selectedPages = [];
-
-    renderVersion++;
-    previewPages.innerHTML = "";
-
     previewMessage.hidden = false;
-    previewMessage.innerHTML = "<p>Loading document...</p>";
 
+    previewMessage.innerHTML =
+        "<p>Loading document...</p>";
+
+    previewInfo.innerText = "Loading...";
+
+    uploadStatus.innerText = "Checking file...";
+
+    updateSummary();
+
+    // Only PDF supported in this phase
     if (!file.name.toLowerCase().endsWith(".pdf")) {
 
-        previewInfo.innerText = "PDF preview is required for this file.";
+        uploadStatus.innerText =
+            "DOC/DOCX upload is not supported yet.";
+
+        previewInfo.innerText =
+            "PDF preview is required.";
 
         previewMessage.innerHTML =
             "<p>DOC/DOCX preview will be added later.</p>";
 
         updateSummary();
+
         return;
     }
 
+    // Load PDF in browser
     await loadPDF(file);
+
+    // Upload PDF to backend
+    if (pdfDocument) {
+        await uploadPDF(file);
+    }
 
 });
 
 
 // ======================================
-// 2. LOAD PDF
+// 2. LOAD PDF IN BROWSER
 // ======================================
 
 async function loadPDF(file) {
 
-    previewInfo.innerText = "Loading PDF...";
+    previewInfo.innerText = "Loading PDF preview...";
 
     try {
 
         const fileData = await file.arrayBuffer();
 
-        pdfDocument = await pdfjsLib.getDocument({
+        const loadedPDF = await pdfjsLib.getDocument({
             data: new Uint8Array(fileData)
         }).promise;
+
+        // Ignore if another file was selected meanwhile
+        if (selectedFile !== file) return;
+
+        pdfDocument = loadedPDF;
 
         previewInfo.innerText =
             "Total Pages: " + pdfDocument.numPages;
@@ -91,10 +131,13 @@ async function loadPDF(file) {
         pdfDocument = null;
 
         previewMessage.hidden = false;
+
         previewMessage.innerHTML =
             "<p>Unable to open this PDF. Please select a valid file.</p>";
 
         previewInfo.innerText = "PDF loading failed.";
+
+        uploadStatus.innerText = "PDF loading failed.";
 
         console.error(error);
 
@@ -104,7 +147,81 @@ async function loadPDF(file) {
 
 
 // ======================================
-// 3. GET SELECTED PAGES
+// 3. UPLOAD PDF TO EXPRESS SERVER
+// ======================================
+
+async function uploadPDF(file) {
+
+    uploadStatus.innerText = "Uploading PDF to server...";
+
+    try {
+
+        const formData = new FormData();
+
+        formData.append("document", file);
+
+        const response = await fetch("/api/upload", {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+
+            throw new Error(
+                result.message || "Upload failed."
+            );
+
+        }
+
+        // Ignore response if another file was selected
+        if (selectedFile !== file) return;
+
+        serverUploadSuccessful = true;
+
+        serverFileInfo = result.file;
+
+        uploadStatus.innerText =
+            "Upload successful! Total pages: " +
+            serverFileInfo.totalPages;
+
+        // Server and browser page count should match
+        if (
+            pdfDocument.numPages !== serverFileInfo.totalPages
+        ) {
+
+            uploadStatus.innerText =
+                "PDF page count mismatch. Please select another PDF.";
+
+            serverUploadSuccessful = false;
+
+            return;
+        }
+
+        previewInfo.innerText =
+            "Total Pages: " + serverFileInfo.totalPages;
+
+        updateSummary();
+
+    } catch (error) {
+
+        if (selectedFile !== file) return;
+
+        serverUploadSuccessful = false;
+
+        uploadStatus.innerText =
+            "Upload failed: " + error.message;
+
+        console.error(error);
+
+    }
+
+}
+
+
+// ======================================
+// 4. GET SELECTED PAGES
 // ======================================
 
 function getSelectedPages() {
@@ -112,6 +229,7 @@ function getSelectedPages() {
     if (!pdfDocument) return [];
 
     const totalPages = pdfDocument.numPages;
+
     const pages = [];
 
     if (pageSelection.value === "All") {
@@ -120,19 +238,25 @@ function getSelectedPages() {
             pages.push(i);
         }
 
-    } else if (pageSelection.value === "Odd") {
+    }
+
+    else if (pageSelection.value === "Odd") {
 
         for (let i = 1; i <= totalPages; i += 2) {
             pages.push(i);
         }
 
-    } else if (pageSelection.value === "Even") {
+    }
+
+    else if (pageSelection.value === "Even") {
 
         for (let i = 2; i <= totalPages; i += 2) {
             pages.push(i);
         }
 
-    } else if (pageSelection.value === "Custom") {
+    }
+
+    else if (pageSelection.value === "Custom") {
 
         const input = document.getElementById("customPages");
 
@@ -156,7 +280,9 @@ function getSelectedPages() {
 
                 pages.push(number);
 
-            } else if (/^\d+\s*-\s*\d+$/.test(part)) {
+            }
+
+            else if (/^\d+\s*-\s*\d+$/.test(part)) {
 
                 const range = part.split("-");
 
@@ -175,7 +301,9 @@ function getSelectedPages() {
                     pages.push(j);
                 }
 
-            } else {
+            }
+
+            else {
                 return null;
             }
 
@@ -191,7 +319,7 @@ function getSelectedPages() {
 
 
 // ======================================
-// 4. CUSTOM PAGE INPUT
+// 5. CUSTOM PAGE INPUT
 // ======================================
 
 pageSelection.addEventListener("change", function () {
@@ -201,9 +329,11 @@ pageSelection.addEventListener("change", function () {
     if (pageSelection.value === "Custom") {
 
         const box = document.createElement("div");
+
         box.className = "custom-page-box";
 
         const label = document.createElement("label");
+
         label.innerText = "Enter Page Numbers";
 
         const input = document.createElement("input");
@@ -219,10 +349,10 @@ pageSelection.addEventListener("change", function () {
             "Separate page numbers with commas. Use hyphens for ranges.";
 
         const error = document.createElement("p");
+
         error.id = "customPageError";
         error.className = "custom-error";
 
-        // BACK TO PAGE SELECTION BUTTON
         const backButton = document.createElement("button");
 
         backButton.type = "button";
@@ -259,7 +389,7 @@ pageSelection.addEventListener("change", function () {
 
 
 // ======================================
-// 5. PAPER DIMENSIONS
+// 6. PAPER DIMENSIONS
 // ======================================
 
 function getPaperDimensions(page) {
@@ -289,7 +419,7 @@ function getPaperDimensions(page) {
 
 
 // ======================================
-// 6. RENDER ALL SELECTED PAGES
+// 7. RENDER ALL SELECTED PAGES
 // ======================================
 
 async function renderAllPages() {
@@ -301,6 +431,7 @@ async function renderAllPages() {
     const version = ++renderVersion;
 
     previewPages.innerHTML = "";
+
     previewMessage.hidden = true;
 
     previewInfo.innerText =
@@ -336,14 +467,14 @@ async function renderAllPages() {
 
             const paperRatio = paper.width / paper.height;
 
-            // Paper preview dimensions
             let frameWidth = availableWidth;
+
             let frameHeight = frameWidth / paperRatio;
 
-            // Fit the complete paper frame inside the preview height
             if (frameHeight > availableHeight) {
 
                 frameHeight = availableHeight;
+
                 frameWidth = frameHeight * paperRatio;
 
             }
@@ -356,21 +487,18 @@ async function renderAllPages() {
 
             let scale;
 
-            // FIT TO PAGE
             if (pageFit.value === "page") {
 
                 scale = Math.min(widthScale, heightScale);
 
             }
 
-            // FIT WIDTH
             else if (pageFit.value === "width") {
 
                 scale = widthScale;
 
             }
 
-            // ACTUAL SIZE (BOUNDED)
             else {
 
                 scale = Math.min(
@@ -385,8 +513,8 @@ async function renderAllPages() {
                 scale: scale
             });
 
-            // Create page container
             const pageBox = document.createElement("div");
+
             pageBox.className = "preview-page";
 
             if (printColor.value === "BW") {
@@ -400,19 +528,22 @@ async function renderAllPages() {
                 pageBox.style.height =
                     Math.max(frameHeight, viewport.height) + "px";
 
-            } else {
+            }
+
+            else {
 
                 pageBox.style.height = frameHeight + "px";
 
             }
 
-            // Page label
             const pageLabel = document.createElement("span");
+
             pageLabel.className = "preview-page-label";
+
             pageLabel.innerText = "Page " + pageNumber;
 
-            // Canvas
             const canvas = document.createElement("canvas");
+
             const context = canvas.getContext("2d");
 
             const pixelRatio = window.devicePixelRatio || 1;
@@ -426,26 +557,32 @@ async function renderAllPages() {
             );
 
             canvas.style.width = viewport.width + "px";
+
             canvas.style.height = viewport.height + "px";
 
-            // Add elements
             pageBox.appendChild(pageLabel);
+
             pageBox.appendChild(canvas);
 
             previewPages.appendChild(pageBox);
 
-            // Render page
             await page.render({
+
                 canvasContext: context,
+
                 viewport: viewport,
+
                 transform: [
                     pixelRatio, 0,
                     0, pixelRatio,
                     0, 0
                 ]
+
             }).promise;
 
-        } catch (error) {
+        }
+
+        catch (error) {
 
             if (version !== renderVersion) return;
 
@@ -462,7 +599,7 @@ async function renderAllPages() {
 
 
 // ======================================
-// 7. UPDATE PREVIEW
+// 8. UPDATE PREVIEW
 // ======================================
 
 function updatePreview() {
@@ -480,6 +617,7 @@ function updatePreview() {
         renderVersion++;
 
         previewPages.innerHTML = "";
+
         previewMessage.hidden = false;
 
         previewMessage.innerHTML =
@@ -490,9 +628,11 @@ function updatePreview() {
         const error = document.getElementById("customPageError");
 
         if (error) {
+
             error.innerText =
                 "Enter valid page numbers between 1 and " +
                 pdfDocument.numPages + ".";
+
         }
 
         return;
@@ -504,6 +644,7 @@ function updatePreview() {
         renderVersion++;
 
         previewPages.innerHTML = "";
+
         previewMessage.hidden = false;
 
         previewMessage.innerHTML =
@@ -527,24 +668,60 @@ function updatePreview() {
 
 
 // ======================================
-// 8. SETTINGS CHANGE
+// 9. PRICE CALCULATION
+// ======================================
+
+function calculatePrice() {
+
+    const pages = getSelectedPages();
+
+    if (!pages || pages.length === 0) {
+        return 0;
+    }
+
+    let pricePerPage = 5;
+
+    if (printColor.value === "Color") {
+        pricePerPage = 10;
+    }
+
+    const totalPrice = pages.length * pricePerPage;
+
+    return totalPrice;
+
+}
+
+
+// ======================================
+// 10. SETTINGS CHANGE
 // ======================================
 
 paperSize.addEventListener("change", updatePreview);
+
 pageFit.addEventListener("change", updatePreview);
+
 printColor.addEventListener("change", updatePreview);
+
 printSide.addEventListener("change", updateSummary);
 
 
 // ======================================
-// 9. ORDER SUMMARY
+// 11. PAGE DESCRIPTION
 // ======================================
 
 function getPageDescription() {
 
-    if (pageSelection.value === "All") return "All Pages";
-    if (pageSelection.value === "Odd") return "Odd Pages";
-    if (pageSelection.value === "Even") return "Even Pages";
+    if (pageSelection.value === "All") {
+        return "All Pages";
+    }
+
+    if (pageSelection.value === "Odd") {
+        return "Odd Pages";
+    }
+
+    if (pageSelection.value === "Even") {
+        return "Even Pages";
+    }
 
     const input = document.getElementById("customPages");
 
@@ -552,6 +729,10 @@ function getPageDescription() {
 
 }
 
+
+// ======================================
+// 12. ORDER SUMMARY
+// ======================================
 
 function updateSummary() {
 
@@ -576,45 +757,79 @@ function updateSummary() {
         "Selected Pages: " +
         (pages === null ? "Invalid" : pages.length);
 
+    const price = calculatePrice();
+
+    estimatedPrice.innerText =
+        "Estimated Price: ৳" + price;
+
 }
 
 
 // ======================================
-// 10. CONTINUE BUTTON
+// 13. CONTINUE BUTTON
 // ======================================
 
-document.getElementById("submitButton").addEventListener("click", function () {
+submitButton.addEventListener("click", function () {
 
     if (!selectedFile) {
+
         alert("Please upload a document first!");
+
         return;
+
     }
 
     if (!pdfDocument) {
+
         alert("Currently, only PDF orders are supported.");
+
         return;
+
+    }
+
+    if (!serverUploadSuccessful) {
+
+        alert("Please wait until the PDF upload is successful.");
+
+        return;
+
     }
 
     const pages = getSelectedPages();
 
     if (pages === null || pages.length === 0) {
+
         alert("Please enter valid page numbers.");
+
         return;
+
     }
 
+    const price = calculatePrice();
+
     alert(
-        "Document: " + selectedFile.name +
+        "PDF validated successfully!" +
+
+        "\nDocument: " + serverFileInfo.name +
+
+        "\nTotal PDF Pages: " + serverFileInfo.totalPages +
+
         "\nSelected Pages: " + pages.join(", ") +
+
         "\nPaper: " + paperSize.value +
+
         "\nColor: " + printColor.value +
-        "\nPrint Side: " + printSide.value
+
+        "\nPrint Side: " + printSide.value +
+
+        "\nEstimated Price: ৳" + price
     );
 
 });
 
 
 // ======================================
-// 11. WINDOW RESIZE
+// 14. WINDOW RESIZE
 // ======================================
 
 let resizeTimer;
@@ -626,7 +841,9 @@ window.addEventListener("resize", function () {
         clearTimeout(resizeTimer);
 
         resizeTimer = setTimeout(function () {
+
             updatePreview();
+
         }, 300);
 
     }
@@ -634,5 +851,8 @@ window.addEventListener("resize", function () {
 });
 
 
-// INITIAL SUMMARY
+// ======================================
+// 15. INITIAL SUMMARY
+// ======================================
+
 updateSummary();
