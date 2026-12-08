@@ -1,12 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Printora - Print Management</title>
-
     <link rel="stylesheet" href="style.css">
 </head>
 
@@ -30,13 +27,10 @@
             <div class="left-panel">
 
                 <section class="card">
-
                     <h2>Upload Document</h2>
 
                     <div class="upload-box">
-
                         <div class="upload-icon">📄</div>
-
                         <h3>Choose your document</h3>
                         <p>PDF, DOC or DOCX files</p>
 
@@ -51,69 +45,52 @@
                         </label>
 
                         <p id="fileName">No file selected</p>
-
                     </div>
-
                 </section>
 
                 <section class="card">
-
                     <h2>Print Settings</h2>
 
                     <div class="setting-group">
-
                         <label for="paperSize">Paper Size</label>
-
                         <select id="paperSize">
                             <option value="All">Original Size</option>
                             <option value="A4">A4</option>
                             <option value="A3">A3</option>
                             <option value="Letter">Letter</option>
                         </select>
-
                     </div>
 
                     <div class="setting-group">
-
                         <label for="pageSelection">Page Selection</label>
-
                         <select id="pageSelection">
                             <option value="All">All Pages</option>
                             <option value="Odd">Odd Pages</option>
                             <option value="Even">Even Pages</option>
                             <option value="Custom">Customize Pages</option>
                         </select>
-
                     </div>
 
                     <div id="customPageContainer"></div>
 
                     <div class="setting-group">
-
                         <label for="printColor">Print Color</label>
-
                         <select id="printColor">
                             <option value="BW">Black & White</option>
                             <option value="Color">Color</option>
                         </select>
-
                     </div>
 
                     <div class="setting-group">
-
                         <label for="printSide">Print Side</label>
-
                         <select id="printSide">
                             <option value="Single">Single Side</option>
                             <option value="Double">Double Side</option>
                         </select>
-
                     </div>
-
                 </section>
 
                 <section class="card">
-
                     <h2>Order Summary</h2>
 
                     <p id="summaryFile">Document: Not selected</p>
@@ -124,7 +101,6 @@
                     <p id="summaryTotalPages">Selected Pages: 0</p>
 
                     <h3>Estimated Price: ৳0</h3>
-
                 </section>
 
                 <button class="submit-button" id="submitButton">
@@ -133,23 +109,19 @@
 
             </div>
 
-
-            <!-- RIGHT PANEL: SINGLE PAGE PREVIEW -->
+            <!-- RIGHT PANEL: MULTI-PAGE PREVIEW -->
             <section class="card preview-panel">
 
                 <div class="preview-heading">
-
                     <div>
                         <h2>Document Preview</h2>
                         <p id="previewInfo">
                             Upload a PDF to see preview.
                         </p>
                     </div>
-
                 </div>
 
                 <div class="fit-controls">
-
                     <label for="pageFit">Page Fit</label>
 
                     <select id="pageFit">
@@ -157,10 +129,9 @@
                         <option value="width">Fit Width</option>
                         <option value="actual">Actual Size (bounded)</option>
                     </select>
-
                 </div>
 
-                <!-- One page appears here -->
+                <!-- All selected pages appear vertically here -->
                 <div id="previewStage">
 
                     <div id="previewMessage">
@@ -168,24 +139,7 @@
                         <p>Your document preview will appear here.</p>
                     </div>
 
-                    <div id="pageFrame" hidden>
-                        <canvas id="pdfCanvas"></canvas>
-                    </div>
-
-                </div>
-
-                <!-- Navigation -->
-                <div class="preview-navigation" id="previewNavigation" hidden>
-
-                    <button id="previousPage" type="button">
-                        ← Previous
-                    </button>
-
-                    <span id="pageCounter">Page 0 of 0</span>
-
-                    <button id="nextPage" type="button">
-                        Next →
-                    </button>
+                    <div id="previewPages"></div>
 
                 </div>
 
