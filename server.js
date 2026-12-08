@@ -1,11 +1,14 @@
 
+require("dotenv").config();
+
 const express = require("express");
 const multer = require("multer");
 const path = require("path");
 const { PDFDocument } = require("pdf-lib");
+const pool = require("./config/db");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 // Middleware
 app.use(express.json());
@@ -75,6 +78,32 @@ app.post(
     }
 );
 
+// PostgreSQL Connection Test
+app.get("/api/db-test", async function (req, res) {
+
+    try {
+
+        const result = await pool.query("SELECT NOW()");
+
+        res.json({
+            success: true,
+            message: "PostgreSQL Connected Successfully!",
+            databaseTime: result.rows[0].now
+        });
+
+    } catch (error) {
+
+        console.log("Database Error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Database connection failed."
+        });
+
+    }
+
+});
+
 // Error handler
 app.use(function (error, req, res, next) {
 
@@ -86,10 +115,23 @@ app.use(function (error, req, res, next) {
 });
 
 // Start server
-app.listen(PORT, function () {
+app.listen(PORT, async function () {
 
     console.log(
         `Server is running on http://localhost:${PORT}`
     );
+
+    try {
+
+        const result = await pool.query("SELECT NOW()");
+
+        console.log("PostgreSQL Connected Successfully!");
+        console.log("Database Time:", result.rows[0].now);
+
+    } catch (error) {
+
+        console.log("Database Connection Failed:", error.message);
+
+    }
 
 });
