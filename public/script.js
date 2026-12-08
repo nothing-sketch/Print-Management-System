@@ -10,12 +10,22 @@ const printColor = document.getElementById("printColor");
 const printSide = document.getElementById("printSide");
 const pageFit = document.getElementById("pageFit");
 
-const previewContainer = document.getElementById("previewContainer");
 const previewInfo = document.getElementById("previewInfo");
 const previewMessage = document.getElementById("previewMessage");
+const previewNavigation = document.getElementById("previewNavigation");
+
+const pageFrame = document.getElementById("pageFrame");
+const pdfCanvas = document.getElementById("pdfCanvas");
+
+const previousPage = document.getElementById("previousPage");
+const nextPage = document.getElementById("nextPage");
+const pageCounter = document.getElementById("pageCounter");
 
 let selectedFile = null;
 let pdfDocument = null;
+
+let selectedPages = [];
+let currentPageIndex = 0;
 let renderVersion = 0;
 
 
@@ -46,18 +56,20 @@ fileInput.addEventListener("change", async function () {
     document.getElementById("summaryFile").innerText =
         "Document: " + file.name;
 
+    pdfDocument = null;
+    selectedPages = [];
+    currentPageIndex = 0;
+
+    previewNavigation.hidden = true;
+    pageFrame.hidden = true;
+    previewMessage.hidden = false;
+
     if (file.type !== "application/pdf") {
 
-        pdfDocument = null;
-
-        previewContainer.innerHTML = "";
-
-        previewMessage.hidden = false;
+        previewInfo.innerText = "PDF preview is required for this file.";
 
         previewMessage.innerHTML =
-            "<p>DOC/DOCX preview will be available in a later update.</p>";
-
-        previewInfo.innerText = "PDF preview is not available for this file.";
+            "<p>DOC/DOCX preview will be added later.</p>";
 
         updateSummary();
 
@@ -75,13 +87,9 @@ fileInput.addEventListener("change", async function () {
 
 async function loadPDF(file) {
 
-    previewContainer.innerHTML = "";
+    previewInfo.innerText = "Loading PDF...";
 
-    previewMessage.hidden = false;
-
-    previewMessage.innerHTML = "<p>Loading PDF...</p>";
-
-    previewInfo.innerText = "Loading document...";
+    previewMessage.innerHTML = "<p>Loading document...</p>";
 
     try {
 
@@ -96,20 +104,16 @@ async function loadPDF(file) {
         previewInfo.innerText =
             "Total Pages: " + pdfDocument.numPages;
 
-        updateSummary();
-
-        await createPDFPreview();
+        updatePreview();
 
     } catch (error) {
 
         pdfDocument = null;
 
-        previewContainer.innerHTML = "";
-
         previewMessage.hidden = false;
 
         previewMessage.innerHTML =
-            "<p>Unable to open this PDF. Please select a valid PDF.</p>";
+            "<p>Unable to open this PDF. Please select a valid file.</p>";
 
         previewInfo.innerText = "PDF loading failed.";
 
@@ -121,7 +125,7 @@ async function loadPDF(file) {
 
 
 // ======================================
-// 4. GET SELECTED PAGE NUMBERS
+// 4. GET SELECTED PAGES
 // ======================================
 
 function getSelectedPages() {
@@ -132,36 +136,32 @@ function getSelectedPages() {
 
     const totalPages = pdfDocument.numPages;
 
-    const selectedPages = [];
+    const pages = [];
 
-    // All pages
     if (pageSelection.value === "All") {
 
         for (let i = 1; i <= totalPages; i++) {
-            selectedPages.push(i);
+            pages.push(i);
         }
 
     }
 
-    // Odd pages
     else if (pageSelection.value === "Odd") {
 
         for (let i = 1; i <= totalPages; i += 2) {
-            selectedPages.push(i);
+            pages.push(i);
         }
 
     }
 
-    // Even pages
     else if (pageSelection.value === "Even") {
 
         for (let i = 2; i <= totalPages; i += 2) {
-            selectedPages.push(i);
+            pages.push(i);
         }
 
     }
 
-    // Custom pages
     else if (pageSelection.value === "Custom") {
 
         const input = document.getElementById("customPages");
@@ -170,9 +170,7 @@ function getSelectedPages() {
             return [];
         }
 
-        const value = input.value.trim();
-
-        const parts = value.split(",");
+        const parts = input.value.split(",");
 
         for (let i = 0; i < parts.length; i++) {
 
@@ -180,16 +178,13 @@ function getSelectedPages() {
 
             if (/^\d+$/.test(part)) {
 
-                const pageNumber = Number(part);
+                const number = Number(part);
 
-                if (
-                    pageNumber < 1 ||
-                    pageNumber > totalPages
-                ) {
+                if (number < 1 || number > totalPages) {
                     return null;
                 }
 
-                selectedPages.push(pageNumber);
+                pages.push(number);
 
             }
 
@@ -209,7 +204,7 @@ function getSelectedPages() {
                 }
 
                 for (let j = start; j <= end; j++) {
-                    selectedPages.push(j);
+                    pages.push(j);
                 }
 
             }
@@ -224,20 +219,15 @@ function getSelectedPages() {
 
     }
 
-    // Remove duplicate page numbers and sort
-    const uniquePages = [...new Set(selectedPages)];
-
-    uniquePages.sort(function (a, b) {
+    return [...new Set(pages)].sort(function (a, b) {
         return a - b;
     });
-
-    return uniquePages;
 
 }
 
 
 // ======================================
-// 5. CREATE CUSTOM PAGE INPUT USING DOM
+// 5. CUSTOM PAGE INPUT USING DOM
 // ======================================
 
 pageSelection.addEventListener("change", function () {
@@ -247,21 +237,16 @@ pageSelection.addEventListener("change", function () {
     if (pageSelection.value === "Custom") {
 
         const box = document.createElement("div");
-
         box.className = "custom-page-box";
 
         const label = document.createElement("label");
-
         label.innerText = "Enter Page Numbers";
 
         const input = document.createElement("input");
 
         input.type = "text";
-
         input.id = "customPages";
-
         input.className = "custom-page-input";
-
         input.placeholder = "Example: 1-5, 8, 10-12";
 
         const help = document.createElement("p");
@@ -270,9 +255,7 @@ pageSelection.addEventListener("change", function () {
             "Separate page numbers with commas. Use hyphens for ranges.";
 
         const error = document.createElement("p");
-
         error.id = "customPageError";
-
         error.className = "custom-error";
 
         box.appendChild(label);
@@ -284,11 +267,14 @@ pageSelection.addEventListener("change", function () {
 
         input.addEventListener("input", function () {
 
+            currentPageIndex = 0;
             updatePreview();
 
         });
 
     }
+
+    currentPageIndex = 0;
 
     updatePreview();
 
@@ -296,208 +282,165 @@ pageSelection.addEventListener("change", function () {
 
 
 // ======================================
-// 6. PAPER SIZE DIMENSIONS
+// 6. PAPER DIMENSIONS
 // ======================================
 
 function getPaperDimensions(page) {
 
     const size = paperSize.value;
 
-    // A4 ratio
     if (size === "A4") {
-
-        return {
-            width: 210,
-            height: 297
-        };
-
+        return { width: 210, height: 297 };
     }
 
-    // A3 ratio
     if (size === "A3") {
-
-        return {
-            width: 297,
-            height: 420
-        };
-
+        return { width: 297, height: 420 };
     }
 
-    // Letter ratio
     if (size === "Letter") {
-
-        return {
-            width: 216,
-            height: 279
-        };
-
+        return { width: 216, height: 279 };
     }
 
-    // Original PDF page ratio
-    const originalViewport = page.getViewport({
-        scale: 1
-    });
+    const viewport = page.getViewport({ scale: 1 });
 
     return {
-        width: originalViewport.width,
-        height: originalViewport.height
+        width: viewport.width,
+        height: viewport.height
     };
 
 }
 
 
 // ======================================
-// 7. CREATE PDF PREVIEW USING DOM
+// 7. RENDER ONE PAGE ONLY
 // ======================================
 
-async function createPDFPreview() {
+async function renderCurrentPage() {
 
-    if (!pdfDocument) {
+    if (!pdfDocument || selectedPages.length === 0) {
         return;
     }
 
-    const currentVersion = ++renderVersion;
+    const version = ++renderVersion;
 
-    previewContainer.innerHTML = "";
-
-    const pages = getSelectedPages();
-
-    if (pages === null) {
-
-        previewMessage.hidden = false;
-
-        previewMessage.innerHTML =
-            "<p>Please enter valid page numbers within the document range.</p>";
-
-        previewInfo.innerText = "Invalid page selection.";
-
-        return;
-
-    }
-
-    if (pages.length === 0) {
-
-        previewMessage.hidden = false;
-
-        previewMessage.innerHTML =
-            "<p>No pages selected. Enter page numbers to see the preview.</p>";
-
-        previewInfo.innerText = "Selected Pages: 0";
-
-        return;
-
-    }
+    const pageNumber = selectedPages[currentPageIndex];
 
     previewMessage.hidden = true;
+    pageFrame.hidden = false;
+    previewNavigation.hidden = false;
 
     previewInfo.innerText =
-        "Showing " + pages.length + " of " +
-        pdfDocument.numPages + " pages";
+        "Showing selected page " + (currentPageIndex + 1) +
+        " of " + selectedPages.length;
 
-    for (let i = 0; i < pages.length; i++) {
+    pageCounter.innerText =
+        "Page " + pageNumber + " of " + pdfDocument.numPages;
 
-        if (currentVersion !== renderVersion) {
+    previousPage.disabled = currentPageIndex === 0;
+
+    nextPage.disabled =
+        currentPageIndex === selectedPages.length - 1;
+
+    const page = await pdfDocument.getPage(pageNumber);
+
+    if (version !== renderVersion) {
+        return;
+    }
+
+    const originalViewport = page.getViewport({
+        scale: 1
+    });
+
+    const paper = getPaperDimensions(page);
+
+    // Preview stage available dimensions
+    const stageWidth = document.getElementById("previewStage").clientWidth - 30;
+    const stageHeight = document.getElementById("previewStage").clientHeight - 30;
+
+    // Calculate paper frame ratio
+    const paperRatio = paper.width / paper.height;
+
+    let frameWidth = stageWidth;
+    let frameHeight = frameWidth / paperRatio;
+
+    if (frameHeight > stageHeight) {
+
+        frameHeight = stageHeight;
+        frameWidth = frameHeight * paperRatio;
+
+    }
+
+    pageFrame.style.width = frameWidth + "px";
+    pageFrame.style.height = frameHeight + "px";
+
+    // Calculate PDF content scale
+    const fitMode = pageFit.value;
+
+    const fitPageScale = Math.min(
+        frameWidth / originalViewport.width,
+        frameHeight / originalViewport.height
+    );
+
+    let scale = fitPageScale;
+
+    if (fitMode === "width") {
+
+        // Fit width, but never exceed available height
+        scale = Math.min(
+            frameWidth / originalViewport.width,
+            frameHeight / originalViewport.height
+        );
+
+    }
+
+    else if (fitMode === "actual") {
+
+        // Actual-size preference, bounded to the preview frame
+        scale = Math.min(1, fitPageScale);
+
+    }
+
+    const viewport = page.getViewport({
+        scale: scale
+    });
+
+    const pixelRatio = window.devicePixelRatio || 1;
+
+    pdfCanvas.width = Math.ceil(viewport.width * pixelRatio);
+    pdfCanvas.height = Math.ceil(viewport.height * pixelRatio);
+
+    pdfCanvas.style.width = viewport.width + "px";
+    pdfCanvas.style.height = viewport.height + "px";
+
+    // Center content inside the paper
+    pdfCanvas.style.maxWidth = "100%";
+    pdfCanvas.style.maxHeight = "100%";
+
+    const context = pdfCanvas.getContext("2d");
+
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+    // Black & White preview
+    if (printColor.value === "BW") {
+        pdfCanvas.classList.add("grayscale");
+    } else {
+        pdfCanvas.classList.remove("grayscale");
+    }
+
+    try {
+
+        await page.render({
+            canvasContext: context,
+            viewport: viewport
+        }).promise;
+
+    } catch (error) {
+
+        if (version !== renderVersion) {
             return;
         }
 
-        const pageNumber = pages[i];
-
-        const page = await pdfDocument.getPage(pageNumber);
-
-        const originalViewport = page.getViewport({
-            scale: 1
-        });
-
-        // Create preview card
-        const card = document.createElement("div");
-
-        card.className = "preview-card";
-
-        const pageBox = document.createElement("div");
-
-        pageBox.className = "preview-page";
-
-        const canvas = document.createElement("canvas");
-
-        const label = document.createElement("p");
-
-        label.innerText = "Page " + pageNumber;
-
-        const paper = getPaperDimensions(page);
-
-        // Preview frame size
-        const frameWidth = 190;
-
-        const frameHeight =
-            frameWidth * (paper.height / paper.width);
-
-        pageBox.style.width = frameWidth + "px";
-        pageBox.style.height = frameHeight + "px";
-
-        // Calculate PDF rendering scale
-        const fitMode = pageFit.value;
-
-        let scale = 1;
-
-        if (fitMode === "page") {
-
-            const scaleWidth = frameWidth / originalViewport.width;
-
-            const scaleHeight = frameHeight / originalViewport.height;
-
-            scale = Math.min(scaleWidth, scaleHeight);
-
-        }
-
-        else if (fitMode === "width") {
-
-            scale = frameWidth / originalViewport.width;
-
-        }
-
-        else if (fitMode === "actual") {
-
-            scale = 1;
-
-        }
-
-        const viewport = page.getViewport({
-            scale: scale
-        });
-
-        canvas.width = Math.ceil(viewport.width);
-        canvas.height = Math.ceil(viewport.height);
-
-        canvas.style.width = viewport.width + "px";
-        canvas.style.height = viewport.height + "px";
-
-        const context = canvas.getContext("2d");
-
-        pageBox.appendChild(canvas);
-
-        card.appendChild(pageBox);
-
-        card.appendChild(label);
-
-        previewContainer.appendChild(card);
-
-        // Render PDF page
-        try {
-
-            await page.render({
-                canvasContext: context,
-                viewport: viewport
-            }).promise;
-
-        } catch (error) {
-
-            if (currentVersion !== renderVersion) {
-                return;
-            }
-
-            console.error(error);
-
-        }
+        console.error(error);
 
     }
 
@@ -518,55 +461,156 @@ function updatePreview() {
 
     const pages = getSelectedPages();
 
-    const error = document.getElementById("customPageError");
+    selectedPages = pages || [];
 
-    if (pageSelection.value === "Custom" && error) {
+    if (pages === null) {
 
-        if (pages === null) {
+        renderVersion++;
 
-            error.innerText =
-                "Invalid page numbers. Check the page range.";
+        pageFrame.hidden = true;
+        previewNavigation.hidden = true;
+        previewMessage.hidden = false;
 
-        }
+        previewMessage.innerHTML =
+            "<p>Invalid page numbers. Check your page range.</p>";
 
-        else {
+        previewInfo.innerText = "Invalid page selection.";
 
-            error.innerText = "";
-
-        }
+        return;
 
     }
 
-    createPDFPreview();
+    if (selectedPages.length === 0) {
+
+        renderVersion++;
+
+        pageFrame.hidden = true;
+        previewNavigation.hidden = true;
+        previewMessage.hidden = false;
+
+        previewMessage.innerHTML =
+            "<p>No page selected. Enter page numbers.</p>";
+
+        previewInfo.innerText = "Selected Pages: 0";
+
+        return;
+
+    }
+
+    if (currentPageIndex >= selectedPages.length) {
+        currentPageIndex = selectedPages.length - 1;
+    }
+
+    if (currentPageIndex < 0) {
+        currentPageIndex = 0;
+    }
+
+    const error = document.getElementById("customPageError");
+
+    if (error) {
+        error.innerText = "";
+    }
+
+    renderCurrentPage();
 
 }
 
 
 // ======================================
-// 9. PAPER SIZE CHANGE
+// 9. PREVIOUS PAGE
+// ======================================
+
+previousPage.addEventListener("click", function () {
+
+    if (currentPageIndex > 0) {
+
+        currentPageIndex--;
+
+        renderCurrentPage();
+
+    }
+
+});
+
+
+// ======================================
+// 10. NEXT PAGE
+// ======================================
+
+nextPage.addEventListener("click", function () {
+
+    if (currentPageIndex < selectedPages.length - 1) {
+
+        currentPageIndex++;
+
+        renderCurrentPage();
+
+    }
+
+});
+
+
+// ======================================
+// 11. PAPER SIZE CHANGE
 // ======================================
 
 paperSize.addEventListener("change", function () {
 
+    currentPageIndex = 0;
+
     updatePreview();
 
 });
 
 
 // ======================================
-// 10. PAGE FIT CHANGE
+// 12. PAGE FIT CHANGE
 // ======================================
 
 pageFit.addEventListener("change", function () {
 
-    updatePreview();
+    renderCurrentPage();
 
 });
 
 
 // ======================================
-// 11. UPDATE ORDER SUMMARY
+// 13. COLOR CHANGE
 // ======================================
+
+printColor.addEventListener("change", function () {
+
+    renderCurrentPage();
+
+    updateSummary();
+
+});
+
+
+// ======================================
+// 14. ORDER SUMMARY
+// ======================================
+
+function getPageDescription() {
+
+    if (pageSelection.value === "All") {
+        return "All Pages";
+    }
+
+    if (pageSelection.value === "Odd") {
+        return "Odd Pages";
+    }
+
+    if (pageSelection.value === "Even") {
+        return "Even Pages";
+    }
+
+    const input = document.getElementById("customPages");
+
+    return input ? input.value : "Custom Pages";
+
+}
+
 
 function updateSummary() {
 
@@ -593,70 +637,31 @@ function updateSummary() {
 }
 
 
-function getPageDescription() {
-
-    if (pageSelection.value === "All") {
-        return "All Pages";
-    }
-
-    if (pageSelection.value === "Odd") {
-        return "Odd Pages";
-    }
-
-    if (pageSelection.value === "Even") {
-        return "Even Pages";
-    }
-
-    const input = document.getElementById("customPages");
-
-    if (input && input.value.trim() !== "") {
-        return input.value;
-    }
-
-    return "Custom Pages";
-
-}
-
-
-// ======================================
-// 12. OTHER SETTINGS
-// ======================================
-
 printColor.addEventListener("change", updateSummary);
-
 printSide.addEventListener("change", updateSummary);
 
 
 // ======================================
-// 13. CONTINUE BUTTON
+// 15. CONTINUE BUTTON
 // ======================================
 
 document.getElementById("submitButton").addEventListener("click", function () {
 
     if (!selectedFile) {
-
         alert("Please upload a document first!");
-
         return;
-
     }
 
     if (!pdfDocument) {
-
         alert("Currently, only PDF orders are supported.");
-
         return;
-
     }
 
     const pages = getSelectedPages();
 
     if (pages === null || pages.length === 0) {
-
         alert("Please enter valid page numbers.");
-
         return;
-
     }
 
     alert(
@@ -666,6 +671,19 @@ document.getElementById("submitButton").addEventListener("click", function () {
         "\nColor: " + printColor.value +
         "\nPrint Side: " + printSide.value
     );
+
+});
+
+
+// ======================================
+// 16. WINDOW RESIZE
+// ======================================
+
+window.addEventListener("resize", function () {
+
+    if (pdfDocument) {
+        renderCurrentPage();
+    }
 
 });
 

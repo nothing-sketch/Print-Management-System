@@ -43,7 +43,7 @@ header h2 {
     color: #666;
 }
 
-/* MAIN TWO COLUMN LAYOUT */
+/* TWO COLUMN LAYOUT */
 
 .workspace {
     display: grid;
@@ -130,7 +130,7 @@ header h2 {
     font-size: 14px;
 }
 
-/* CUSTOM PAGE INPUT */
+/* CUSTOM PAGES */
 
 .custom-page-box {
     background: #f8fafc;
@@ -161,14 +161,7 @@ header h2 {
 .preview-panel {
     position: sticky;
     top: 20px;
-    min-height: 600px;
-    margin-bottom: 22px;
-}
-
-.preview-heading {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    min-width: 0;
 }
 
 .preview-heading h2 {
@@ -188,65 +181,92 @@ header h2 {
 }
 
 .fit-controls select {
-    max-width: 180px;
+    max-width: 210px;
 }
 
-/* PREVIEW CARDS */
+/* SINGLE PAGE STAGE */
 
-#previewContainer {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-}
-
-.preview-card {
-    background: #f1f5f9;
-    padding: 12px;
-    border-radius: 9px;
-    text-align: center;
-    border: 1px solid #e2e8f0;
-    min-width: 0;
-}
-
-.preview-page {
-    background: white;
-    margin: 0 auto 10px;
-    border: 1px solid #cbd5e1;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+#previewStage {
+    width: 100%;
+    height: 620px;
+    background: #e9edf3;
+    border-radius: 10px;
     display: flex;
     justify-content: center;
     align-items: center;
-    overflow: auto;
-    position: relative;
-    max-width: 100%;
+    padding: 15px;
+    overflow: hidden;
 }
-
-.preview-page canvas {
-    display: block;
-    flex-shrink: 0;
-}
-
-.preview-card p {
-    font-size: 13px;
-    color: #475569;
-    font-weight: bold;
-}
-
-/* EMPTY PREVIEW */
 
 #previewMessage {
-    min-height: 300px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
     color: #94a3b8;
     text-align: center;
-    gap: 12px;
 }
 
 .empty-icon {
     font-size: 55px;
+    margin-bottom: 12px;
+}
+
+/* PAPER FRAME */
+
+#pageFrame {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: white;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+    flex-shrink: 0;
+    max-width: 100%;
+    max-height: 100%;
+}
+
+#pdfCanvas {
+    display: block;
+    max-width: none;
+    max-height: none;
+}
+
+/* BLACK AND WHITE PREVIEW */
+
+#pdfCanvas.grayscale {
+    filter: grayscale(100%);
+}
+
+/* PAGE NAVIGATION */
+
+.preview-navigation {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.preview-navigation button {
+    border: none;
+    background: #2563eb;
+    color: white;
+    padding: 11px 16px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+.preview-navigation button:hover {
+    background: #1d4ed8;
+}
+
+.preview-navigation button:disabled {
+    background: #cbd5e1;
+    cursor: not-allowed;
+}
+
+#pageCounter {
+    font-size: 14px;
+    font-weight: bold;
+    color: #475569;
 }
 
 /* SUMMARY */
@@ -261,13 +281,12 @@ header h2 {
     font-size: 14px;
 }
 
-.price-section h3,
 .card h3 {
     color: #2563eb;
     margin-top: 15px;
 }
 
-/* BUTTON */
+/* CONTINUE BUTTON */
 
 .submit-button {
     width: 100%;
@@ -305,7 +324,6 @@ footer {
     .preview-panel {
         position: static;
         grid-row: 1;
-        min-height: auto;
     }
 
 }
@@ -321,17 +339,13 @@ footer {
         font-size: 24px;
     }
 
-    #previewContainer {
-        grid-template-columns: 1fr;
+    #previewStage {
+        height: 480px;
     }
 
-    .fit-controls {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-
-    .fit-controls select {
-        max-width: none;
+    .preview-navigation button {
+        padding: 9px;
+        font-size: 12px;
     }
 
 }

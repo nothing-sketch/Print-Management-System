@@ -26,7 +26,7 @@
 
         <div class="workspace">
 
-            <!-- LEFT SIDE -->
+            <!-- LEFT PANEL -->
             <div class="left-panel">
 
                 <section class="card">
@@ -86,7 +86,6 @@
 
                     </div>
 
-                    <!-- JavaScript creates custom input here -->
                     <div id="customPageContainer"></div>
 
                     <div class="setting-group">
@@ -135,14 +134,18 @@
             </div>
 
 
-            <!-- RIGHT SIDE -->
-            <section class="card preview-panel" id="previewSection">
+            <!-- RIGHT PANEL: SINGLE PAGE PREVIEW -->
+            <section class="card preview-panel">
 
                 <div class="preview-heading">
+
                     <div>
                         <h2>Document Preview</h2>
-                        <p id="previewInfo">Upload a PDF to see preview.</p>
+                        <p id="previewInfo">
+                            Upload a PDF to see preview.
+                        </p>
                     </div>
+
                 </div>
 
                 <div class="fit-controls">
@@ -152,17 +155,39 @@
                     <select id="pageFit">
                         <option value="page">Fit to Page</option>
                         <option value="width">Fit Width</option>
-                        <option value="actual">Actual Size</option>
+                        <option value="actual">Actual Size (bounded)</option>
                     </select>
 
                 </div>
 
-                <div id="previewMessage">
-                    <div class="empty-icon">📑</div>
-                    <p>Your document preview will appear here.</p>
+                <!-- One page appears here -->
+                <div id="previewStage">
+
+                    <div id="previewMessage">
+                        <div class="empty-icon">📑</div>
+                        <p>Your document preview will appear here.</p>
+                    </div>
+
+                    <div id="pageFrame" hidden>
+                        <canvas id="pdfCanvas"></canvas>
+                    </div>
+
                 </div>
 
-                <div id="previewContainer"></div>
+                <!-- Navigation -->
+                <div class="preview-navigation" id="previewNavigation" hidden>
+
+                    <button id="previousPage" type="button">
+                        ← Previous
+                    </button>
+
+                    <span id="pageCounter">Page 0 of 0</span>
+
+                    <button id="nextPage" type="button">
+                        Next →
+                    </button>
+
+                </div>
 
             </section>
 
