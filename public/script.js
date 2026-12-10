@@ -72,7 +72,6 @@ fileInput.addEventListener("change", async function () {
 
     updateSummary();
 
-    // Only PDF supported in this phase
     if (!file.name.toLowerCase().endsWith(".pdf")) {
 
         uploadStatus.innerText =
@@ -84,16 +83,13 @@ fileInput.addEventListener("change", async function () {
         previewMessage.innerHTML =
             "<p>DOC/DOCX preview will be added later.</p>";
 
-        updateSummary();
-
         return;
+
     }
 
-    // Load PDF in browser
     await loadPDF(file);
 
-    // Upload PDF to backend
-    if (pdfDocument) {
+    if (pdfDocument && selectedFile === file) {
         await uploadPDF(file);
     }
 
@@ -116,7 +112,6 @@ async function loadPDF(file) {
             data: new Uint8Array(fileData)
         }).promise;
 
-        // Ignore if another file was selected meanwhile
         if (selectedFile !== file) return;
 
         pdfDocument = loadedPDF;
@@ -147,7 +142,7 @@ async function loadPDF(file) {
 
 
 // ======================================
-// 3. UPLOAD PDF TO EXPRESS SERVER
+// 3. UPLOAD PDF TO SERVER
 // ======================================
 
 async function uploadPDF(file) {
@@ -175,7 +170,6 @@ async function uploadPDF(file) {
 
         }
 
-        // Ignore response if another file was selected
         if (selectedFile !== file) return;
 
         serverUploadSuccessful = true;
@@ -186,7 +180,6 @@ async function uploadPDF(file) {
             "Upload successful! Total pages: " +
             serverFileInfo.totalPages;
 
-        // Server and browser page count should match
         if (
             pdfDocument.numPages !== serverFileInfo.totalPages
         ) {
@@ -197,6 +190,7 @@ async function uploadPDF(file) {
             serverUploadSuccessful = false;
 
             return;
+
         }
 
         previewInfo.innerText =
@@ -685,9 +679,7 @@ function calculatePrice() {
         pricePerPage = 10;
     }
 
-    const totalPrice = pages.length * pricePerPage;
-
-    return totalPrice;
+    return pages.length * pricePerPage;
 
 }
 
@@ -766,12 +758,7 @@ function updateSummary() {
 
 
 // ======================================
-// 13. CONTINUE BUTTON
-// ======================================
-
-
-// ======================================
-// 13. CONTINUE BUTTON - SAVE ORDER
+// 13. SAVE ORDER
 // ======================================
 
 submitButton.addEventListener("click", async function () {
@@ -798,40 +785,56 @@ submitButton.addEventListener("click", async function () {
         return;
     }
 
-    const price = calculatePrice();
-
     const orderData = {
+
         documentName: serverFileInfo.name,
+
         fileSize: serverFileInfo.size,
+
         totalPages: serverFileInfo.totalPages,
+
         selectedPages: pages,
+
         paperSize: paperSize.value,
+
         printColor: printColor.value,
-        printSide: printSide.value
+
+        printSide: printSide.value,
+
+        storageKey: serverFileInfo.storageKey
+
     };
 
     submitButton.disabled = true;
+
     submitButton.innerText = "Saving Order...";
 
     try {
 
         const response = await fetch("/api/orders", {
+
             method: "POST",
+
             headers: {
                 "Content-Type": "application/json"
             },
+
             body: JSON.stringify(orderData)
+
         });
 
         const result = await response.json();
 
         if (!response.ok || !result.success) {
+
             throw new Error(
                 result.message || "Unable to save order."
             );
+
         }
 
         alert(
+
             "Order placed successfully!" +
 
             "\nOrder ID: " + result.order.order_id +
@@ -851,6 +854,7 @@ submitButton.addEventListener("click", async function () {
             "\nEstimated Price: ৳" + result.order.estimated_price +
 
             "\nStatus: " + result.order.status
+
         );
 
     } catch (error) {
@@ -862,12 +866,12 @@ submitButton.addEventListener("click", async function () {
     } finally {
 
         submitButton.disabled = false;
+
         submitButton.innerText = "Continue";
 
     }
 
 });
-
 
 
 // ======================================

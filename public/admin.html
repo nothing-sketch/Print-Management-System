@@ -14,17 +14,20 @@
 <body>
 
     <header class="header">
+
         <div>
             <h2>Printora</h2>
             <span>Admin Dashboard</span>
         </div>
 
         <a href="/" class="portal-link">Customer Portal</a>
+
     </header>
 
     <main class="container">
 
         <section class="page-heading">
+
             <div>
                 <h1>Dashboard</h1>
                 <p>Manage and monitor customer print orders.</p>
@@ -33,7 +36,9 @@
             <button id="refreshButton" class="refresh-button">
                 ↻ Refresh
             </button>
+
         </section>
+
 
         <section class="stats">
 
@@ -59,9 +64,11 @@
 
         </section>
 
+
         <section class="orders-section">
 
             <div class="orders-heading">
+
                 <div>
                     <h2>Customer Orders</h2>
                     <p>View and manage all submitted orders.</p>
@@ -72,17 +79,21 @@
                     id="searchInput"
                     placeholder="Search order or document..."
                 >
+
             </div>
+
 
             <p id="message" class="message">
                 Loading orders...
             </p>
+
 
             <div class="table-wrapper">
 
                 <table>
 
                     <thead>
+
                         <tr>
                             <th>Order ID</th>
                             <th>Document</th>
@@ -93,7 +104,9 @@
                             <th>Price</th>
                             <th>Status</th>
                             <th>Date</th>
+                            <th>PDF</th>
                         </tr>
+
                     </thead>
 
                     <tbody id="ordersTableBody">

@@ -1,14 +1,17 @@
 
 const ordersTableBody = document.getElementById("ordersTableBody");
+
 const message = document.getElementById("message");
+
 const searchInput = document.getElementById("searchInput");
+
 const refreshButton = document.getElementById("refreshButton");
 
 let allOrders = [];
 
 
 // ======================================
-// 1. LOAD ORDERS FROM DATABASE
+// 1. LOAD ORDERS
 // ======================================
 
 async function loadOrders() {
@@ -18,6 +21,7 @@ async function loadOrders() {
     try {
 
         const response = await fetch("/api/orders");
+
         const result = await response.json();
 
         if (!response.ok || !result.success) {
@@ -46,7 +50,7 @@ async function loadOrders() {
 
 
 // ======================================
-// 2. UPDATE DASHBOARD STATISTICS
+// 2. UPDATE STATISTICS
 // ======================================
 
 function updateStatistics() {
@@ -78,7 +82,7 @@ function displayOrders(orders) {
 
         ordersTableBody.innerHTML = `
             <tr>
-                <td colspan="9">No orders found.</td>
+                <td colspan="10">No orders found.</td>
             </tr>
         `;
 
@@ -92,33 +96,59 @@ function displayOrders(orders) {
 
         const row = document.createElement("tr");
 
+
+        // Order ID
         const orderId = document.createElement("td");
+
         orderId.className = "order-id";
+
         orderId.innerText = order.order_id;
 
+
+        // Document Name
         const documentName = document.createElement("td");
+
         documentName.innerText = order.document_name;
 
+
+        // Selected Pages
         const pages = document.createElement("td");
+
         pages.innerText = order.selected_pages.length;
 
-        const paper = document.createElement("td");
-        paper.innerText = order.paper_size === "All"
-            ? "Original"
-            : order.paper_size;
 
+        // Paper Size
+        const paper = document.createElement("td");
+
+        paper.innerText =
+            order.paper_size === "All"
+                ? "Original"
+                : order.paper_size;
+
+
+        // Print Color
         const color = document.createElement("td");
+
         color.innerText = order.print_color;
 
+
+        // Print Side
         const side = document.createElement("td");
+
         side.innerText = order.print_side;
 
+
+        // Estimated Price
         const price = document.createElement("td");
+
         price.innerText = "৳" + order.estimated_price;
 
+
+        // Order Status
         const statusCell = document.createElement("td");
 
         const statusSelect = document.createElement("select");
+
         statusSelect.className = "status-select";
 
         const statuses = [
@@ -156,21 +186,65 @@ function displayOrders(orders) {
 
         statusCell.appendChild(statusSelect);
 
+
+        // Date
         const date = document.createElement("td");
 
         date.innerText = new Date(
             order.created_at
         ).toLocaleString();
 
+
+        // PDF View / Print
+        const pdfCell = document.createElement("td");
+
+        if (order.file_storage_key) {
+
+            const viewButton = document.createElement("button");
+
+            viewButton.innerText = "View / Print";
+
+            viewButton.className = "refresh-button";
+
+            viewButton.addEventListener("click", function () {
+
+                const pdfUrl =
+                    "/api/orders/" + order.order_id + "/pdf";
+
+                window.open(pdfUrl, "_blank");
+
+            });
+
+            pdfCell.appendChild(viewButton);
+
+        } else {
+
+            pdfCell.innerText = "PDF expired";
+
+        }
+
+
+        // Add cells to row
         row.appendChild(orderId);
+
         row.appendChild(documentName);
+
         row.appendChild(pages);
+
         row.appendChild(paper);
+
         row.appendChild(color);
+
         row.appendChild(side);
+
         row.appendChild(price);
+
         row.appendChild(statusCell);
+
         row.appendChild(date);
+
+        row.appendChild(pdfCell);
+
 
         ordersTableBody.appendChild(row);
 
@@ -185,9 +259,15 @@ function displayOrders(orders) {
 
 async function updateOrderStatus(orderId, newStatus, selectElement) {
 
-    const previousStatus = allOrders.find(function (order) {
+    const currentOrder = allOrders.find(function (order) {
+
         return order.order_id === orderId;
-    }).status;
+
+    });
+
+    if (!currentOrder) return;
+
+    const previousStatus = currentOrder.status;
 
     selectElement.disabled = true;
 
@@ -196,6 +276,7 @@ async function updateOrderStatus(orderId, newStatus, selectElement) {
         const response = await fetch(
             "/api/orders/" + orderId + "/status",
             {
+
                 method: "PATCH",
 
                 headers: {
@@ -205,6 +286,7 @@ async function updateOrderStatus(orderId, newStatus, selectElement) {
                 body: JSON.stringify({
                     status: newStatus
                 })
+
             }
         );
 
@@ -214,11 +296,7 @@ async function updateOrderStatus(orderId, newStatus, selectElement) {
             throw new Error(result.message);
         }
 
-        const order = allOrders.find(function (item) {
-            return item.order_id === orderId;
-        });
-
-        order.status = newStatus;
+        currentOrder.status = newStatus;
 
         updateStatistics();
 
@@ -253,9 +331,13 @@ searchInput.addEventListener("input", function () {
     const filteredOrders = allOrders.filter(function (order) {
 
         return (
+
             order.order_id.toLowerCase().includes(searchValue) ||
+
             order.document_name.toLowerCase().includes(searchValue) ||
+
             order.status.toLowerCase().includes(searchValue)
+
         );
 
     });
@@ -273,7 +355,9 @@ searchInput.addEventListener("input", function () {
 // ======================================
 
 refreshButton.addEventListener("click", function () {
+
     loadOrders();
+
 });
 
 
