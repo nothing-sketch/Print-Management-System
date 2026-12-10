@@ -349,7 +349,7 @@ app.get("/api/orders", async function (req, res) {
 
 
 // ======================================
-// 4. ADMIN - VIEW PDF
+// 4. ADMIN - VIEW SELECTED PDF PAGES
 // ======================================
 
 app.get("/api/orders/:orderId/pdf", async function (req, res) {
@@ -357,7 +357,12 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
     try {
 
         const result = await pool.query(
-            `SELECT document_name, file_storage_key, expires_at
+            `SELECT
+                document_name,
+                file_storage_key,
+                expires_at,
+                total_pages,
+                selected_pages
              FROM orders
              WHERE order_id = $1`,
             [req.params.orderId]
@@ -403,20 +408,90 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
 
         }
 
+        const selectedPages = order.selected_pages;
+
+        if (
+            !Array.isArray(selectedPages) ||
+            selectedPages.length === 0
+        ) {
+
+            return res.status(400).send("No selected pages found.");
+
+        }
+
+        const originalPDF = await PDFDocument.load(
+            fs.readFileSync(filePath)
+        );
+
+        const actualTotalPages = originalPDF.getPageCount();
+
+        if (actualTotalPages !== order.total_pages) {
+
+            return res.status(400).send("PDF page information does not match.");
+
+        }
+
+        const validPages = selectedPages.every(function (page) {
+
+            return (
+                Number.isInteger(page) &&
+                page >= 1 &&
+                page <= actualTotalPages
+            );
+
+        });
+
+        if (!validPages) {
+
+            return res.status(400).send("Invalid selected page numbers.");
+
+        }
+
+        const printPDF = await PDFDocument.create();
+
+        const sortedPages = [...new Set(selectedPages)].sort(
+            function (a, b) {
+                return a - b;
+            }
+        );
+
+        const pageIndexes = sortedPages.map(function (page) {
+            return page - 1;
+        });
+
+        const copiedPages = await printPDF.copyPages(
+            originalPDF,
+            pageIndexes
+        );
+
+        for (let i = 0; i < copiedPages.length; i++) {
+
+            printPDF.addPage(copiedPages[i]);
+
+        }
+
+        const pdfBytes = await printPDF.save();
+
+        const pdfBuffer = Buffer.from(pdfBytes);
+
         res.setHeader("Content-Type", "application/pdf");
 
         res.setHeader(
             "Content-Disposition",
-            'inline; filename="document.pdf"'
+            'inline; filename="print-document.pdf"'
         );
 
-        res.sendFile(filePath);
+        res.setHeader("Content-Length", pdfBuffer.length);
+
+        res.setHeader("Cache-Control", "no-store");
+
+        res.send(pdfBuffer);
 
     } catch (error) {
 
         console.log("PDF View Error:", error.message);
 
-        res.status(500).send("Unable to open PDF.");
+        res.status(500).send("Unable to create selected-pages PDF.");
 
     }
 
