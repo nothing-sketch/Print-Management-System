@@ -769,63 +769,105 @@ function updateSummary() {
 // 13. CONTINUE BUTTON
 // ======================================
 
-submitButton.addEventListener("click", function () {
+
+// ======================================
+// 13. CONTINUE BUTTON - SAVE ORDER
+// ======================================
+
+submitButton.addEventListener("click", async function () {
 
     if (!selectedFile) {
-
         alert("Please upload a document first!");
-
         return;
-
     }
 
     if (!pdfDocument) {
-
         alert("Currently, only PDF orders are supported.");
-
         return;
-
     }
 
-    if (!serverUploadSuccessful) {
-
+    if (!serverUploadSuccessful || !serverFileInfo) {
         alert("Please wait until the PDF upload is successful.");
-
         return;
-
     }
 
     const pages = getSelectedPages();
 
     if (pages === null || pages.length === 0) {
-
         alert("Please enter valid page numbers.");
-
         return;
-
     }
 
     const price = calculatePrice();
 
-    alert(
-        "PDF validated successfully!" +
+    const orderData = {
+        documentName: serverFileInfo.name,
+        fileSize: serverFileInfo.size,
+        totalPages: serverFileInfo.totalPages,
+        selectedPages: pages,
+        paperSize: paperSize.value,
+        printColor: printColor.value,
+        printSide: printSide.value
+    };
 
-        "\nDocument: " + serverFileInfo.name +
+    submitButton.disabled = true;
+    submitButton.innerText = "Saving Order...";
 
-        "\nTotal PDF Pages: " + serverFileInfo.totalPages +
+    try {
 
-        "\nSelected Pages: " + pages.join(", ") +
+        const response = await fetch("/api/orders", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(orderData)
+        });
 
-        "\nPaper: " + paperSize.value +
+        const result = await response.json();
 
-        "\nColor: " + printColor.value +
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || "Unable to save order."
+            );
+        }
 
-        "\nPrint Side: " + printSide.value +
+        alert(
+            "Order placed successfully!" +
 
-        "\nEstimated Price: ৳" + price
-    );
+            "\nOrder ID: " + result.order.order_id +
+
+            "\nDocument: " + serverFileInfo.name +
+
+            "\nTotal PDF Pages: " + serverFileInfo.totalPages +
+
+            "\nSelected Pages: " + pages.join(", ") +
+
+            "\nPaper: " + paperSize.value +
+
+            "\nColor: " + printColor.value +
+
+            "\nPrint Side: " + printSide.value +
+
+            "\nEstimated Price: ৳" + result.order.estimated_price +
+
+            "\nStatus: " + result.order.status
+        );
+
+    } catch (error) {
+
+        alert("Order failed: " + error.message);
+
+        console.error("Order Error:", error);
+
+    } finally {
+
+        submitButton.disabled = false;
+        submitButton.innerText = "Continue";
+
+    }
 
 });
+
 
 
 // ======================================
