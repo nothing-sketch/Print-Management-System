@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Printora - Admin Dashboard</title>
+
+    <link rel="stylesheet" href="admin.css">
+</head>
+
+<body>
+
+    <header class="header">
+        <div>
+            <h2>Printora</h2>
+            <span>Admin Dashboard</span>
+        </div>
+
+        <a href="/" class="portal-link">Customer Portal</a>
+    </header>
+
+    <main class="container">
+
+        <section class="page-heading">
+            <div>
+                <h1>Dashboard</h1>
+                <p>Manage and monitor customer print orders.</p>
+            </div>
+
+            <button id="refreshButton" class="refresh-button">
+                ↻ Refresh
+            </button>
+        </section>
+
+        <section class="stats">
+
+            <div class="stat-card">
+                <span>Total Orders</span>
+                <h2 id="totalOrders">0</h2>
+            </div>
+
+            <div class="stat-card pending-card">
+                <span>Pending</span>
+                <h2 id="pendingOrders">0</h2>
+            </div>
+
+            <div class="stat-card processing-card">
+                <span>Processing</span>
+                <h2 id="processingOrders">0</h2>
+            </div>
+
+            <div class="stat-card completed-card">
+                <span>Completed</span>
+                <h2 id="completedOrders">0</h2>
+            </div>
+
+        </section>
+
+        <section class="orders-section">
+
+            <div class="orders-heading">
+                <div>
+                    <h2>Customer Orders</h2>
+                    <p>View and manage all submitted orders.</p>
+                </div>
+
+                <input
+                    type="text"
+                    id="searchInput"
+                    placeholder="Search order or document..."
+                >
+            </div>
+
+            <p id="message" class="message">
+                Loading orders...
+            </p>
+
+            <div class="table-wrapper">
+
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Document</th>
+                            <th>Pages</th>
+                            <th>Paper</th>
+                            <th>Color</th>
+                            <th>Side</th>
+                            <th>Price</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="ordersTableBody">
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="admin.js"></script>
+
+</body>
+
+</html>

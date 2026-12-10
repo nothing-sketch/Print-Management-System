@@ -195,6 +195,99 @@ app.post("/api/orders", async function (req, res) {
     }
 });
 
+ // ======================================
+ // ADMIN - GET ALL ORDERS
+ // ======================================
+
+app.get("/api/orders", async function (req, res) {
+    try {
+        const result = await pool.query(`
+            SELECT
+                order_id,
+                document_name,
+                file_size,
+                total_pages,
+                selected_pages,
+                paper_size,
+                print_color,
+                print_side,
+                estimated_price,
+                status,
+                created_at
+            FROM orders
+            ORDER BY created_at DESC
+        `);
+
+        res.json({
+            success: true,
+            orders: result.rows
+        });
+
+    } catch (error) {
+        console.log("Fetch Orders Error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to fetch orders."
+        });
+    }
+});
+
+
+// ======================================
+// ADMIN - UPDATE ORDER STATUS
+// ======================================
+
+app.patch("/api/orders/:orderId/status", async function (req, res) {
+    try {
+        const orderId = req.params.orderId;
+        const newStatus = req.body.status;
+
+        const allowedStatuses = [
+            "pending",
+            "processing",
+            "completed",
+            "cancelled"
+        ];
+
+        if (!allowedStatuses.includes(newStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid order status."
+            });
+        }
+
+        const result = await pool.query(
+            `UPDATE orders
+             SET status = $1
+             WHERE order_id = $2
+             RETURNING order_id, status`,
+            [newStatus, orderId]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Order not found."
+            });
+        }
+
+        res.json({
+            success: true,
+            message: "Order status updated successfully.",
+            order: result.rows[0]
+        });
+
+    } catch (error) {
+        console.log("Update Status Error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to update order status."
+        });
+    }
+});
+
 // PostgreSQL Connection Test
 app.get("/api/db-test", async function (req, res) {
     try {
