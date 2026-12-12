@@ -6,6 +6,9 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
+const session = require("express-session");
+const connectPgSimple = require("connect-pg-simple");
+const bcrypt = require("bcryptjs");
 const { PDFDocument } = require("pdf-lib");
 const pool = require("./config/db");
 
@@ -13,15 +16,243 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 const uploadDirectory = path.join(__dirname, "temp_uploads");
+const publicDirectory = path.join(__dirname, "public");
+
+if (!process.env.SESSION_SECRET) {
+    console.error("SESSION_SECRET is missing in .env");
+    process.exit(1);
+}
 
 if (!fs.existsSync(uploadDirectory)) {
     fs.mkdirSync(uploadDirectory, { recursive: true });
 }
 
+if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+}
+
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
+
+
+// ======================================
+// 1. SESSION CONFIGURATION
+// ======================================
+
+const PgSession = connectPgSimple(session);
+
+const sessionStore = new PgSession({
+    pool: pool,
+    tableName: "user_sessions",
+    createTableIfMissing: true
+});
+
+app.use(session({
+    store: sessionStore,
+    name: "printora.sid",
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+
+    cookie: {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 24 * 60 * 60 * 1000
+    }
+}));
+
+
+// ======================================
+// 2. OWNER AUTHENTICATION MIDDLEWARE
+// ======================================
+
+function requireOwner(req, res, next) {
+
+    if (!req.session || !req.session.ownerId) {
+        return res.status(401).json({
+            success: false,
+            message: "Please login as Owner."
+        });
+    }
+
+    next();
+}
+
+
+// ======================================
+// 3. OWNER LOGIN
+// ======================================
+
+app.post("/api/auth/login", async function (req, res) {
+
+    try {
+
+        const email = String(req.body.email || "")
+            .trim()
+            .toLowerCase();
+
+        const password = req.body.password;
+
+        if (
+            !email ||
+            typeof password !== "string" ||
+            !password
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Email and password are required."
+            });
+        }
+
+        const result = await pool.query(
+            `SELECT owner_id, email, password_hash
+             FROM owners
+             WHERE email = $1`,
+            [email]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid email or password."
+            });
+        }
+
+        const owner = result.rows[0];
+
+        const passwordMatch = await bcrypt.compare(
+            password,
+            owner.password_hash
+        );
+
+        if (!passwordMatch) {
+            return res.status(401).json({
+                success: false,
+                message: "Invalid email or password."
+            });
+        }
+
+        req.session.regenerate(function (error) {
+
+            if (error) {
+                console.log("Session Error:", error.message);
+
+                return res.status(500).json({
+                    success: false,
+                    message: "Unable to create login session."
+                });
+            }
+
+            req.session.ownerId = owner.owner_id;
+            req.session.ownerEmail = owner.email;
+
+            req.session.save(function (saveError) {
+
+                if (saveError) {
+                    console.log("Session Save Error:", saveError.message);
+
+                    return res.status(500).json({
+                        success: false,
+                        message: "Unable to save login session."
+                    });
+                }
+
+                res.json({
+                    success: true,
+                    message: "Owner login successful.",
+                    owner: {
+                        email: owner.email
+                    }
+                });
+
+            });
+
+        });
+
+    } catch (error) {
+
+        console.log("Owner Login Error:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "Login failed. Please try again."
+        });
+
+    }
+
+});
+
+
+// ======================================
+// 4. CHECK LOGIN SESSION
+// ======================================
+
+app.get("/api/auth/me", requireOwner, function (req, res) {
+
+    res.json({
+        success: true,
+        owner: {
+            email: req.session.ownerEmail
+        }
+    });
+
+});
+
+
+// ======================================
+// 5. OWNER LOGOUT
+// ======================================
+
+app.post("/api/auth/logout", requireOwner, function (req, res) {
+
+    req.session.destroy(function (error) {
+
+        if (error) {
+            return res.status(500).json({
+                success: false,
+                message: "Unable to logout."
+            });
+        }
+
+        res.clearCookie("printora.sid", {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: process.env.NODE_ENV === "production"
+        });
+
+        res.json({
+            success: true,
+            message: "Logged out successfully."
+        });
+
+    });
+
+});
+
+
+// ======================================
+// 6. PROTECT ADMIN HTML PAGE
+// ======================================
+
+app.get("/admin.html", function (req, res) {
+
+    if (!req.session || !req.session.ownerId) {
+        return res.status(401).send(
+            "Please login to access the Owner Dashboard."
+        );
+    }
+
+    res.sendFile(path.join(publicDirectory, "admin.html"));
+
+});
+
+
+// ======================================
+// 7. PDF UPLOAD
+// ======================================
 
 const storage = multer.diskStorage({
+
     destination: function (req, file, callback) {
         callback(null, uploadDirectory);
     },
@@ -29,9 +260,11 @@ const storage = multer.diskStorage({
     filename: function (req, file, callback) {
         callback(null, crypto.randomUUID() + ".pdf");
     }
+
 });
 
 const upload = multer({
+
     storage: storage,
 
     limits: {
@@ -39,18 +272,16 @@ const upload = multer({
     },
 
     fileFilter: function (req, file, callback) {
+
         if (file.mimetype !== "application/pdf") {
             return callback(new Error("Only PDF files are supported."));
         }
 
         callback(null, true);
+
     }
+
 });
-
-
-// ======================================
-// 1. PDF UPLOAD
-// ======================================
 
 app.post("/api/upload", upload.single("document"), async function (req, res) {
 
@@ -104,7 +335,7 @@ app.post("/api/upload", upload.single("document"), async function (req, res) {
 
 
 // ======================================
-// 2. SAVE CUSTOMER ORDER
+// 8. SAVE CUSTOMER ORDER
 // ======================================
 
 app.post("/api/orders", async function (req, res) {
@@ -303,10 +534,10 @@ app.post("/api/orders", async function (req, res) {
 
 
 // ======================================
-// 3. ADMIN - GET ALL ORDERS
+// 9. ADMIN - GET ALL ORDERS
 // ======================================
 
-app.get("/api/orders", async function (req, res) {
+app.get("/api/orders", requireOwner, async function (req, res) {
 
     try {
 
@@ -349,10 +580,10 @@ app.get("/api/orders", async function (req, res) {
 
 
 // ======================================
-// 4. ADMIN - VIEW SELECTED PDF PAGES
+// 10. ADMIN - VIEW SELECTED PDF PAGES
 // ======================================
 
-app.get("/api/orders/:orderId/pdf", async function (req, res) {
+app.get("/api/orders/:orderId/pdf", requireOwner, async function (req, res) {
 
     try {
 
@@ -369,32 +600,24 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
         );
 
         if (result.rows.length === 0) {
-
             return res.status(404).send("Order not found.");
-
         }
 
         const order = result.rows[0];
 
         if (!order.file_storage_key) {
-
             return res.status(404).send("PDF is no longer available.");
-
         }
 
         if (
             order.expires_at &&
             new Date(order.expires_at) <= new Date()
         ) {
-
             return res.status(404).send("PDF has expired.");
-
         }
 
         if (!/^[0-9a-f-]{36}\.pdf$/i.test(order.file_storage_key)) {
-
             return res.status(400).send("Invalid PDF reference.");
-
         }
 
         const filePath = path.join(
@@ -403,9 +626,7 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
         );
 
         if (!fs.existsSync(filePath)) {
-
             return res.status(404).send("PDF file not found.");
-
         }
 
         const selectedPages = order.selected_pages;
@@ -414,9 +635,7 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
             !Array.isArray(selectedPages) ||
             selectedPages.length === 0
         ) {
-
             return res.status(400).send("No selected pages found.");
-
         }
 
         const originalPDF = await PDFDocument.load(
@@ -426,9 +645,7 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
         const actualTotalPages = originalPDF.getPageCount();
 
         if (actualTotalPages !== order.total_pages) {
-
             return res.status(400).send("PDF page information does not match.");
-
         }
 
         const validPages = selectedPages.every(function (page) {
@@ -442,9 +659,7 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
         });
 
         if (!validPages) {
-
             return res.status(400).send("Invalid selected page numbers.");
-
         }
 
         const printPDF = await PDFDocument.create();
@@ -465,9 +680,7 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
         );
 
         for (let i = 0; i < copiedPages.length; i++) {
-
             printPDF.addPage(copiedPages[i]);
-
         }
 
         const pdfBytes = await printPDF.save();
@@ -482,7 +695,6 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
         );
 
         res.setHeader("Content-Length", pdfBuffer.length);
-
         res.setHeader("Cache-Control", "no-store");
 
         res.send(pdfBuffer);
@@ -499,10 +711,10 @@ app.get("/api/orders/:orderId/pdf", async function (req, res) {
 
 
 // ======================================
-// 5. ADMIN - UPDATE ORDER STATUS
+// 11. ADMIN - UPDATE ORDER STATUS
 // ======================================
 
-app.patch("/api/orders/:orderId/status", async function (req, res) {
+app.patch("/api/orders/:orderId/status", requireOwner, async function (req, res) {
 
     try {
 
@@ -562,7 +774,7 @@ app.patch("/api/orders/:orderId/status", async function (req, res) {
 
 
 // ======================================
-// 6. CLEAN EXPIRED PDF FILES
+// 12. CLEAN EXPIRED PDF FILES
 // ======================================
 
 async function cleanExpiredPDFs() {
@@ -591,11 +803,9 @@ async function cleanExpiredPDFs() {
         }
 
         if (result.rows.length > 0) {
-
             console.log(
                 result.rows.length + " expired PDF file(s) deleted."
             );
-
         }
 
     } catch (error) {
@@ -608,7 +818,7 @@ async function cleanExpiredPDFs() {
 
 
 // ======================================
-// 7. DATABASE TEST
+// 13. DATABASE TEST
 // ======================================
 
 app.get("/api/db-test", async function (req, res) {
@@ -638,7 +848,14 @@ app.get("/api/db-test", async function (req, res) {
 
 
 // ======================================
-// 8. ERROR HANDLER
+// 14. STATIC FILES
+// ======================================
+
+app.use(express.static(publicDirectory));
+
+
+// ======================================
+// 15. ERROR HANDLER
 // ======================================
 
 app.use(function (error, req, res, next) {
@@ -654,7 +871,7 @@ app.use(function (error, req, res, next) {
 
 
 // ======================================
-// 9. START SERVER
+// 16. START SERVER
 // ======================================
 
 app.listen(PORT, async function () {
@@ -668,7 +885,6 @@ app.listen(PORT, async function () {
         const result = await pool.query("SELECT NOW()");
 
         console.log("PostgreSQL Connected Successfully!");
-
         console.log("Database Time:", result.rows[0].now);
 
         await cleanExpiredPDFs();
