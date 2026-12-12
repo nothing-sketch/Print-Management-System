@@ -1033,6 +1033,266 @@ app.get("/api/orders/:orderId/pdf", requireOwner, async function (req, res) {
 
 });
 
+// ======================================
+// 11. ADMIN - SEND ORDER TO PRINTER
+// ======================================
+
+app.post("/api/orders/:orderId/print", requireOwner, async function (req, res) {
+
+    let printJobStarted = false;
+
+    try {
+
+        const printerName = req.body.printerName;
+
+        if (
+            typeof printerName !== "string" ||
+            !printerName.trim()
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Please select a printer."
+            });
+        }
+
+        const orderResult = await pool.query(
+            `SELECT
+                order_id,
+                file_storage_key,
+                expires_at,
+                total_pages,
+                selected_pages,
+                paper_size,
+                print_color,
+                print_side,
+                status
+             FROM orders
+             WHERE order_id = $1`,
+            [req.params.orderId]
+        );
+
+        if (orderResult.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Order not found."
+            });
+        }
+
+        const order = orderResult.rows[0];
+
+        if (order.status !== "pending") {
+            return res.status(409).json({
+                success: false,
+                message: "Only pending orders can be printed."
+            });
+        }
+
+        if (!order.file_storage_key) {
+            return res.status(404).json({
+                success: false,
+                message: "PDF is no longer available."
+            });
+        }
+
+        if (
+            order.expires_at &&
+            new Date(order.expires_at) <= new Date()
+        ) {
+            return res.status(404).json({
+                success: false,
+                message: "PDF has expired."
+            });
+        }
+
+        if (!/^[0-9a-f-]{36}\.pdf$/i.test(order.file_storage_key)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid PDF reference."
+            });
+        }
+
+        const filePath = path.join(
+            uploadDirectory,
+            order.file_storage_key
+        );
+
+        if (!fs.existsSync(filePath)) {
+            return res.status(404).json({
+                success: false,
+                message: "PDF file not found."
+            });
+        }
+
+        const originalPDF = await PDFDocument.load(
+            fs.readFileSync(filePath)
+        );
+
+        const actualTotalPages = originalPDF.getPageCount();
+
+        if (actualTotalPages !== order.total_pages) {
+            return res.status(400).json({
+                success: false,
+                message: "PDF page information does not match."
+            });
+        }
+
+        const selectedPages = order.selected_pages;
+
+        if (
+            !Array.isArray(selectedPages) ||
+            selectedPages.length === 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "No selected pages found."
+            });
+        }
+
+        const validPages = selectedPages.every(function (page) {
+            return (
+                Number.isInteger(page) &&
+                page >= 1 &&
+                page <= actualTotalPages
+            );
+        });
+
+        if (!validPages) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid selected pages."
+            });
+        }
+
+        const printPDF = await PDFDocument.create();
+
+        const sortedPages = [...new Set(selectedPages)].sort(
+            function (a, b) {
+                return a - b;
+            }
+        );
+
+        const pageIndexes = sortedPages.map(function (page) {
+            return page - 1;
+        });
+
+        const copiedPages = await printPDF.copyPages(
+            originalPDF,
+            pageIndexes
+        );
+
+        for (let i = 0; i < copiedPages.length; i++) {
+            printPDF.addPage(copiedPages[i]);
+        }
+
+        const pdfBytes = await printPDF.save();
+        const pdfBuffer = Buffer.from(pdfBytes);
+
+        const serviceURL =
+            process.env.LOCAL_PRINT_SERVICE_URL ||
+            "http://127.0.0.1:4000";
+
+        const token = process.env.LOCAL_PRINT_TOKEN;
+
+        if (!token) {
+            return res.status(500).json({
+                success: false,
+                message: "Local Print Service token is missing."
+            });
+        }
+
+        // Reserve the order to prevent duplicate print requests.
+        const lockResult = await pool.query(
+            `UPDATE orders
+             SET status = 'processing'
+             WHERE order_id = $1
+               AND status = 'pending'
+             RETURNING order_id`,
+            [order.order_id]
+        );
+
+        if (lockResult.rows.length === 0) {
+            return res.status(409).json({
+                success: false,
+                message: "This order is no longer available for printing."
+            });
+        }
+
+        printJobStarted = true;
+
+        const response = await fetch(
+            serviceURL + "/api/print",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/pdf",
+                    "x-local-print-token": token,
+                    "x-printer-name": printerName.trim(),
+                    "x-paper-size": order.paper_size,
+                    "x-print-color": order.print_color,
+                    "x-print-side": order.print_side
+                },
+
+                body: pdfBuffer,
+
+                signal: AbortSignal.timeout(120000)
+            }
+        );
+
+        let result;
+
+        try {
+            result = await response.json();
+        } catch (error) {
+            throw new Error("Invalid response from Local Print Service.");
+        }
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || "Print job submission failed."
+            );
+        }
+
+        res.json({
+            success: true,
+            message: "Print job submitted successfully.",
+            printer: printerName,
+            order: {
+                order_id: order.order_id,
+                status: "processing"
+            }
+        });
+
+    } catch (error) {
+
+        console.log("Print Order Error:", error.message);
+
+        if (printJobStarted) {
+            try {
+                await pool.query(
+                    `UPDATE orders
+                     SET status = 'pending'
+                     WHERE order_id = $1
+                       AND status = 'processing'`,
+                    [req.params.orderId]
+                );
+            } catch (updateError) {
+                console.log(
+                    "Print Status Recovery Error:",
+                    updateError.message
+                );
+            }
+        }
+
+        res.status(502).json({
+            success: false,
+            message: error.message || "Unable to submit print job."
+        });
+
+    }
+
+});
+
 
 // ======================================
 // 11. ADMIN - UPDATE ORDER STATUS

@@ -378,7 +378,7 @@ function displayOrders(orders) {
 
             const viewButton = document.createElement("button");
 
-            viewButton.innerText = "View / Print";
+            viewButton.innerText = "View PDF";
             viewButton.className = "refresh-button";
 
             viewButton.addEventListener("click", function () {
@@ -391,6 +391,23 @@ function displayOrders(orders) {
             });
 
             pdfCell.appendChild(viewButton);
+
+            const printButton = document.createElement("button");
+
+            printButton.innerText = "Print";
+            printButton.className = "refresh-button";
+
+            printButton.style.marginLeft = "6px";
+
+            printButton.disabled = order.status !== "pending";
+
+            printButton.addEventListener("click", function () {
+
+                printOrder(order.order_id, printButton);
+
+            });
+
+            pdfCell.appendChild(printButton);
 
         } else {
 
@@ -474,6 +491,18 @@ async function updateOrderStatus(orderId, newStatus, selectElement) {
         currentOrder.status = newStatus;
 
         updateStatistics();
+
+        displayOrders(
+            searchInput.value
+                ? allOrders.filter(function (order) {
+                    return (
+                        order.order_id.toLowerCase().includes(searchInput.value.toLowerCase()) ||
+                        order.document_name.toLowerCase().includes(searchInput.value.toLowerCase()) ||
+                        order.status.toLowerCase().includes(searchInput.value.toLowerCase())
+                    );
+                })
+                : allOrders
+        );
 
         message.innerText =
             "Order status updated successfully!";
@@ -787,7 +816,99 @@ detectPrintersButton.addEventListener("click", function () {
 
 
 // ======================================
-// 16. INITIAL CHECK
+// 16. PRINT ORDER
+// ======================================
+
+async function printOrder(orderId, printButton) {
+
+    const printerName = localStorage.getItem(PRINTER_STORAGE_KEY);
+
+    if (!printerName) {
+
+        alert("Please select a printer first.");
+
+        return;
+
+    }
+
+    const confirmed = confirm(
+        "Print this order using:\n" + printerName + "?"
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    printButton.disabled = true;
+    printButton.innerText = "Sending...";
+
+    try {
+
+        const response = await fetch(
+            "/api/orders/" + orderId + "/print",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                credentials: "same-origin",
+
+                body: JSON.stringify({
+                    printerName: printerName
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (response.status === 401) {
+
+            showLogin();
+
+            loginMessage.innerText = "Please login again.";
+
+            return;
+
+        }
+
+        if (!response.ok || !result.success) {
+
+            throw new Error(
+                result.message || "Print request failed."
+            );
+
+        }
+
+        alert(
+            "Print job submitted successfully!\nPrinter: " +
+            result.printer +
+            "\nOrder status: Processing"
+        );
+
+        await loadOrders();
+
+    } catch (error) {
+
+        alert("Printing failed: " + error.message);
+
+        console.error(error);
+
+        await loadOrders();
+
+    } finally {
+
+        printButton.disabled = false;
+        printButton.innerText = "Print";
+
+    }
+
+}
+
+
+// ======================================
+// 17. INITIAL CHECK
 // ======================================
 
 checkSession();
