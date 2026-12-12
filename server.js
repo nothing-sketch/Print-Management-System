@@ -76,7 +76,71 @@ function requireOwner(req, res, next) {
     }
 
     next();
-}
+}// ======================================
+// LOCAL PRINTER DETECTION
+// ======================================
+console.log("LOCAL PRINTER ROUTE LOADED");
+app.get("/api/local-printers", requireOwner, async function (req, res) {
+
+    try {
+
+        const serviceURL =
+            process.env.LOCAL_PRINT_SERVICE_URL ||
+            "http://127.0.0.1:4000";
+
+        const token = process.env.LOCAL_PRINT_TOKEN;
+
+        if (!token) {
+
+            return res.status(500).json({
+                success: false,
+                message: "Local Print Service token is missing."
+            });
+
+        }
+
+        const response = await fetch(
+            serviceURL + "/api/printers",
+            {
+                method: "GET",
+
+                headers: {
+                    "x-local-print-token": token
+                },
+
+                signal: AbortSignal.timeout(5000)
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+
+            return res.status(502).json({
+                success: false,
+                message: result.message ||
+                    "Unable to detect printers."
+            });
+
+        }
+
+        res.json({
+            success: true,
+            printers: result.printers
+        });
+
+    } catch (error) {
+
+        console.log("Printer Detection Error:", error.message);
+
+        res.status(503).json({
+            success: false,
+            message: "Local Print Service is unavailable. Please start the service."
+        });
+
+    }
+
+});
 
 
 // ======================================
