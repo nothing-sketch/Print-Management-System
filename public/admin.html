@@ -5,11 +5,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Printora - Admin Dashboard</title>
-
     <link rel="stylesheet" href="admin.css">
-
     <style>
         .login-section {
             max-width: 420px;
@@ -83,30 +80,25 @@
         </div>
 
         <div class="header-actions">
-
             <a href="/" class="portal-link">Customer Portal</a>
 
             <button id="logoutButton" class="logout-button" hidden>
                 Logout
             </button>
-
         </div>
 
     </header>
-
 
     <!-- OWNER LOGIN -->
 
     <section id="loginSection" class="login-section" hidden>
 
         <h1>Owner Login</h1>
-
         <p>Login to access the Printora Dashboard.</p>
 
         <form id="loginForm">
 
             <label for="emailInput">Email</label>
-
             <input
                 type="email"
                 id="emailInput"
@@ -116,7 +108,6 @@
             >
 
             <label for="passwordInput">Password</label>
-
             <input
                 type="password"
                 id="passwordInput"
@@ -135,7 +126,6 @@
 
     </section>
 
-
     <!-- OWNER DASHBOARD -->
 
     <main id="dashboardSection" class="container" hidden>
@@ -152,7 +142,6 @@
             </button>
 
         </section>
-
 
         <section class="stats">
 
@@ -178,6 +167,49 @@
 
         </section>
 
+        <!-- PRINTER MANAGEMENT -->
+
+        <section class="printer-section">
+
+            <div class="printer-heading">
+
+                <div>
+                    <h2>Printer Management</h2>
+                    <p>Detect and select a printer connected to this computer.</p>
+                </div>
+
+                <button id="detectPrintersButton" class="refresh-button">
+                    Detect Printers
+                </button>
+
+            </div>
+
+            <p id="printerMessage" class="printer-message">
+                Click Detect Printers to find installed printers.
+            </p>
+
+            <div id="printerList" class="printer-list">
+            </div>
+
+            <div class="printer-selection">
+
+                <label for="selectedPrinter">
+                    Selected Printer
+                </label>
+
+                <select id="selectedPrinter" disabled>
+                    <option value="">No printer selected</option>
+                </select>
+
+                <p id="selectedPrinterMessage" class="selected-printer-message">
+                    No printer selected.
+                </p>
+
+            </div>
+
+        </section>
+
+        <!-- CUSTOMER ORDERS -->
 
         <section class="orders-section">
 
@@ -196,18 +228,15 @@
 
             </div>
 
-
             <p id="message" class="message">
                 Loading orders...
             </p>
-
 
             <div class="table-wrapper">
 
                 <table>
 
                     <thead>
-
                         <tr>
                             <th>Order ID</th>
                             <th>Document</th>
@@ -220,7 +249,6 @@
                             <th>Date</th>
                             <th>PDF</th>
                         </tr>
-
                     </thead>
 
                     <tbody id="ordersTableBody">
@@ -234,9 +262,7 @@
 
     </main>
 
-
     <script src="admin.js"></script>
 
 </body>
-
 </html>

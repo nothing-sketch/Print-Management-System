@@ -16,7 +16,16 @@ const message = document.getElementById("message");
 const searchInput = document.getElementById("searchInput");
 const refreshButton = document.getElementById("refreshButton");
 
+const detectPrintersButton = document.getElementById("detectPrintersButton");
+const printerMessage = document.getElementById("printerMessage");
+const printerList = document.getElementById("printerList");
+const selectedPrinter = document.getElementById("selectedPrinter");
+const selectedPrinterMessage = document.getElementById("selectedPrinterMessage");
+
 let allOrders = [];
+let allPrinters = [];
+
+const PRINTER_STORAGE_KEY = "printora_selected_printer";
 
 
 // ======================================
@@ -67,6 +76,7 @@ async function checkSession() {
         showDashboard();
 
         loadOrders();
+        loadPrinters();
 
     } catch (error) {
 
@@ -110,7 +120,6 @@ loginForm.addEventListener("submit", async function (event) {
             body: JSON.stringify({
 
                 email: emailInput.value,
-
                 password: passwordInput.value
 
             })
@@ -128,6 +137,7 @@ loginForm.addEventListener("submit", async function (event) {
         showDashboard();
 
         loadOrders();
+        loadPrinters();
 
     } catch (error) {
 
@@ -170,6 +180,7 @@ logoutButton.addEventListener("click", async function () {
         }
 
         allOrders = [];
+        allPrinters = [];
 
         loginForm.reset();
 
@@ -290,49 +301,32 @@ function displayOrders(orders) {
 
         const row = document.createElement("tr");
 
-
         const orderId = document.createElement("td");
-
         orderId.className = "order-id";
-
         orderId.innerText = order.order_id;
 
-
         const documentName = document.createElement("td");
-
         documentName.innerText = order.document_name;
 
-
         const pages = document.createElement("td");
-
         pages.innerText = order.selected_pages.length;
 
-
         const paper = document.createElement("td");
-
         paper.innerText =
             order.paper_size === "All"
                 ? "Original"
                 : order.paper_size;
 
-
         const color = document.createElement("td");
-
         color.innerText = order.print_color;
 
-
         const side = document.createElement("td");
-
         side.innerText = order.print_side;
 
-
         const price = document.createElement("td");
-
         price.innerText = "৳" + order.estimated_price;
 
-
         const statusCell = document.createElement("td");
-
         const statusSelect = document.createElement("select");
 
         statusSelect.className = "status-select";
@@ -372,13 +366,11 @@ function displayOrders(orders) {
 
         statusCell.appendChild(statusSelect);
 
-
         const date = document.createElement("td");
 
         date.innerText = new Date(
             order.created_at
         ).toLocaleString();
-
 
         const pdfCell = document.createElement("td");
 
@@ -387,7 +379,6 @@ function displayOrders(orders) {
             const viewButton = document.createElement("button");
 
             viewButton.innerText = "View / Print";
-
             viewButton.className = "refresh-button";
 
             viewButton.addEventListener("click", function () {
@@ -406,7 +397,6 @@ function displayOrders(orders) {
             pdfCell.innerText = "PDF expired";
 
         }
-
 
         row.appendChild(orderId);
         row.appendChild(documentName);
@@ -542,12 +532,262 @@ searchInput.addEventListener("input", function () {
 refreshButton.addEventListener("click", function () {
 
     loadOrders();
+    loadPrinters();
 
 });
 
 
 // ======================================
-// 12. INITIAL CHECK
+// 12. LOAD PRINTERS
+// ======================================
+
+async function loadPrinters() {
+
+    detectPrintersButton.disabled = true;
+    detectPrintersButton.innerText = "Detecting...";
+
+    printerMessage.innerText = "Searching for installed printers...";
+
+    printerList.innerHTML = "";
+
+    try {
+
+        const response = await fetch("/api/local-printers", {
+            credentials: "same-origin"
+        });
+
+        const result = await response.json();
+
+        if (response.status === 401) {
+
+            showLogin();
+
+            loginMessage.innerText = "Please login again.";
+
+            return;
+
+        }
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Unable to detect printers.");
+        }
+
+        allPrinters = result.printers || [];
+
+        displayPrinters();
+
+        if (allPrinters.length === 0) {
+
+            printerMessage.innerText =
+                "No installed printers were found.";
+
+        } else {
+
+            printerMessage.innerText =
+                allPrinters.length + " printer(s) detected.";
+
+        }
+
+    } catch (error) {
+
+        allPrinters = [];
+
+        printerList.innerHTML = "";
+
+        selectedPrinter.disabled = true;
+
+        printerMessage.innerText =
+            "Printer detection failed: " + error.message;
+
+        selectedPrinterMessage.innerText =
+            "Unable to load printers.";
+
+        console.error(error);
+
+    } finally {
+
+        detectPrintersButton.disabled = false;
+        detectPrintersButton.innerText = "Detect Printers";
+
+    }
+
+}
+
+
+// ======================================
+// 13. DISPLAY PRINTERS
+// ======================================
+
+function displayPrinters() {
+
+    printerList.innerHTML = "";
+    selectedPrinter.innerHTML = "";
+
+    if (allPrinters.length === 0) {
+
+        const option = document.createElement("option");
+
+        option.value = "";
+        option.innerText = "No printer available";
+
+        selectedPrinter.appendChild(option);
+        selectedPrinter.disabled = true;
+
+        selectedPrinterMessage.innerText =
+            "Please connect or install a printer.";
+
+        return;
+
+    }
+
+    selectedPrinter.disabled = false;
+
+    const savedPrinter = localStorage.getItem(PRINTER_STORAGE_KEY);
+
+    let savedPrinterExists = false;
+
+    const emptyOption = document.createElement("option");
+
+    emptyOption.value = "";
+    emptyOption.innerText = "Select a printer";
+
+    selectedPrinter.appendChild(emptyOption);
+
+    for (let i = 0; i < allPrinters.length; i++) {
+
+        const printer = allPrinters[i];
+
+        const printerCard = document.createElement("div");
+
+        printerCard.className = "printer-card";
+
+        const printerInfo = document.createElement("div");
+        printerInfo.className = "printer-info";
+
+        const printerName = document.createElement("h3");
+        printerName.innerText = printer.name;
+
+        const printerDetails = document.createElement("p");
+
+        printerDetails.innerText =
+            printer.isDefault
+                ? "Default Printer"
+                : "Installed Printer";
+
+        const printerStatus = document.createElement("span");
+
+        if (printer.offline === true) {
+
+            printerStatus.innerText = "Offline";
+            printerStatus.className = "printer-status offline";
+
+        } else {
+
+            printerStatus.innerText = "Unknown";
+            printerStatus.className = "printer-status unknown";
+
+        }
+
+        printerInfo.appendChild(printerName);
+        printerInfo.appendChild(printerDetails);
+
+        const printerRight = document.createElement("div");
+        printerRight.className = "printer-right";
+
+        printerRight.appendChild(printerStatus);
+
+        if (printer.isDefault) {
+
+            const defaultBadge = document.createElement("span");
+
+            defaultBadge.innerText = "Default";
+            defaultBadge.className = "default-badge";
+
+            printerRight.appendChild(defaultBadge);
+
+        }
+
+        printerCard.appendChild(printerInfo);
+        printerCard.appendChild(printerRight);
+
+        printerList.appendChild(printerCard);
+
+        const option = document.createElement("option");
+
+        option.value = printer.name;
+        option.innerText = printer.name;
+
+        selectedPrinter.appendChild(option);
+
+        if (savedPrinter === printer.name) {
+            savedPrinterExists = true;
+        }
+
+    }
+
+    if (savedPrinterExists) {
+
+        selectedPrinter.value = savedPrinter;
+
+        selectedPrinterMessage.innerText =
+            "Saved printer: " + savedPrinter;
+
+    } else {
+
+        selectedPrinter.value = "";
+
+        selectedPrinterMessage.innerText =
+            "Please select a printer.";
+
+        if (savedPrinter) {
+            localStorage.removeItem(PRINTER_STORAGE_KEY);
+        }
+
+    }
+
+}
+
+
+// ======================================
+// 14. SAVE SELECTED PRINTER
+// ======================================
+
+selectedPrinter.addEventListener("change", function () {
+
+    const printerName = selectedPrinter.value;
+
+    if (printerName === "") {
+
+        localStorage.removeItem(PRINTER_STORAGE_KEY);
+
+        selectedPrinterMessage.innerText =
+            "No printer selected.";
+
+        return;
+
+    }
+
+    localStorage.setItem(PRINTER_STORAGE_KEY, printerName);
+
+    selectedPrinterMessage.innerText =
+        "Selected printer saved: " + printerName;
+
+});
+
+
+// ======================================
+// 15. DETECT PRINTERS BUTTON
+// ======================================
+
+detectPrintersButton.addEventListener("click", function () {
+
+    loadPrinters();
+
+});
+
+
+// ======================================
+// 16. INITIAL CHECK
 // ======================================
 
 checkSession();

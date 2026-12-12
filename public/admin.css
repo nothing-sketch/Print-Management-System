@@ -56,7 +56,8 @@ body {
 }
 
 .page-heading p,
-.orders-heading p {
+.orders-heading p,
+.printer-heading p {
     color: #778196;
     font-size: 14px;
 }
@@ -68,6 +69,11 @@ body {
     border: none;
     border-radius: 6px;
     cursor: pointer;
+}
+
+.refresh-button:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }
 
 .stats {
@@ -105,6 +111,138 @@ body {
 .completed-card h2 {
     color: #16a34a;
 }
+
+/* PRINTER MANAGEMENT */
+
+.printer-section {
+    background: white;
+    padding: 24px;
+    border-radius: 9px;
+    border: 1px solid #e5e9f0;
+    margin-bottom: 30px;
+}
+
+.printer-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.printer-heading h2 {
+    margin-bottom: 7px;
+}
+
+.printer-message {
+    color: #778196;
+    font-size: 14px;
+    margin-bottom: 15px;
+}
+
+.printer-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+}
+
+.printer-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 18px;
+    border: 1px solid #e5e9f0;
+    border-radius: 8px;
+    background: #fafbfe;
+}
+
+.printer-info {
+    min-width: 0;
+}
+
+.printer-info h3 {
+    font-size: 15px;
+    margin-bottom: 7px;
+    overflow-wrap: anywhere;
+}
+
+.printer-info p {
+    color: #778196;
+    font-size: 13px;
+}
+
+.printer-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.printer-status,
+.default-badge {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.printer-status.offline {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.printer-status.unknown {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.default-badge {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.printer-selection {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #edf0f5;
+}
+
+.printer-selection label {
+    display: block;
+    font-size: 14px;
+    font-weight: bold;
+    margin-bottom: 9px;
+}
+
+#selectedPrinter {
+    width: 100%;
+    max-width: 500px;
+    padding: 11px;
+    border: 1px solid #d9deea;
+    border-radius: 6px;
+    background: white;
+    outline: none;
+}
+
+#selectedPrinter:focus {
+    border-color: #2563eb;
+}
+
+#selectedPrinter:disabled {
+    background: #f4f6fa;
+    cursor: not-allowed;
+}
+
+.selected-printer-message {
+    margin-top: 10px;
+    color: #778196;
+    font-size: 13px;
+}
+
+/* CUSTOMER ORDERS */
 
 .orders-section {
     background: white;
@@ -194,6 +332,10 @@ td {
         grid-template-columns: repeat(2, 1fr);
     }
 
+    .printer-list {
+        grid-template-columns: 1fr;
+    }
+
     .orders-heading {
         align-items: flex-start;
         flex-direction: column;
@@ -220,8 +362,23 @@ td {
         font-size: 24px;
     }
 
+    .page-heading {
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .printer-section,
     .orders-section {
         padding: 15px;
+    }
+
+    .printer-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .printer-card {
+        align-items: flex-start;
     }
 
 }
