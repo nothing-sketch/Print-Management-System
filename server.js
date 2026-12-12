@@ -76,7 +76,92 @@ function requireOwner(req, res, next) {
     }
 
     next();
-}// ======================================
+}
+
+async function createOrderPrintPDF(order) {
+
+    if (!order.file_storage_key) {
+        throw new Error("PDF is no longer available.");
+    }
+
+    if (
+        order.expires_at &&
+        new Date(order.expires_at) <= new Date()
+    ) {
+        throw new Error("PDF has expired.");
+    }
+
+    if (!/^[0-9a-f-]{36}\.pdf$/i.test(order.file_storage_key)) {
+        throw new Error("Invalid PDF reference.");
+    }
+
+    const filePath = path.join(
+        uploadDirectory,
+        order.file_storage_key
+    );
+
+    if (!fs.existsSync(filePath)) {
+        throw new Error("PDF file not found.");
+    }
+
+    const originalPDF = await PDFDocument.load(
+        fs.readFileSync(filePath)
+    );
+
+    const actualTotalPages = originalPDF.getPageCount();
+
+    if (actualTotalPages !== order.total_pages) {
+        throw new Error("PDF page information does not match.");
+    }
+
+    const selectedPages = order.selected_pages;
+
+    if (
+        !Array.isArray(selectedPages) ||
+        selectedPages.length === 0
+    ) {
+        throw new Error("No selected pages found.");
+    }
+
+    const validPages = selectedPages.every(function (page) {
+        return (
+            Number.isInteger(page) &&
+            page >= 1 &&
+            page <= actualTotalPages
+        );
+    });
+
+    if (!validPages) {
+        throw new Error("Invalid selected page numbers.");
+    }
+
+    const printPDF = await PDFDocument.create();
+
+    const sortedPages = [...new Set(selectedPages)].sort(
+        function (a, b) {
+            return a - b;
+        }
+    );
+
+    const pageIndexes = sortedPages.map(function (page) {
+        return page - 1;
+    });
+
+    const copiedPages = await printPDF.copyPages(
+        originalPDF,
+        pageIndexes
+    );
+
+    for (let i = 0; i < copiedPages.length; i++) {
+        printPDF.addPage(copiedPages[i]);
+    }
+
+    const pdfBytes = await printPDF.save();
+
+    return Buffer.from(pdfBytes);
+}
+
+// ======================================
 // LOCAL PRINTER DETECTION
 // ======================================
 console.log("LOCAL PRINTER ROUTE LOADED");
@@ -142,6 +227,185 @@ app.get("/api/local-printers", requireOwner, async function (req, res) {
 
 });
 
+
+// ======================================
+// OWNER - SEND ORDER TO PRINTER
+// ======================================
+
+app.post(
+    "/api/orders/:orderId/print",
+    requireOwner,
+    async function (req, res) {
+
+        let orderId = req.params.orderId;
+        let printStarted = false;
+
+        try {
+
+            const printerName = req.body.printerName;
+
+            if (
+                typeof printerName !== "string" ||
+                !printerName.trim()
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please select a printer."
+                });
+            }
+
+            const result = await pool.query(
+                `SELECT
+                    order_id,
+                    document_name,
+                    file_storage_key,
+                    expires_at,
+                    total_pages,
+                    selected_pages,
+                    paper_size,
+                    print_color,
+                    print_side,
+                    status
+                 FROM orders
+                 WHERE order_id = $1`,
+                [orderId]
+            );
+
+            if (result.rows.length === 0) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Order not found."
+                });
+            }
+
+            const order = result.rows[0];
+
+            if (order.status !== "pending") {
+                return res.status(409).json({
+                    success: false,
+                    message: "Only pending orders can be printed.",
+                    currentStatus: order.status
+                });
+            }
+
+            const pdfBuffer = await createOrderPrintPDF(order);
+
+            // Claim the order to prevent duplicate print requests.
+
+            const claimResult = await pool.query(
+                `UPDATE orders
+                 SET status = 'processing'
+                 WHERE order_id = $1
+                   AND status = 'pending'
+                 RETURNING order_id`,
+                [orderId]
+            );
+
+            if (claimResult.rows.length === 0) {
+                return res.status(409).json({
+                    success: false,
+                    message: "This order is already being processed."
+                });
+            }
+
+            printStarted = true;
+
+            const serviceURL =
+                process.env.LOCAL_PRINT_SERVICE_URL ||
+                "http://127.0.0.1:4000";
+
+            const token = process.env.LOCAL_PRINT_TOKEN;
+
+            if (!token) {
+                throw new Error("Local Print Service token is missing.");
+            }
+
+            const response = await fetch(
+                serviceURL + "/api/print",
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/pdf",
+                        "x-local-print-token": token,
+                        "x-printer-name": printerName.trim()
+                    },
+
+                    body: pdfBuffer,
+
+                    signal: AbortSignal.timeout(60000)
+                }
+            );
+
+            const responseText = await response.text();
+
+            let serviceResult;
+
+            try {
+                serviceResult = JSON.parse(responseText);
+            } catch (error) {
+                serviceResult = {
+                    success: false,
+                    message: "Invalid response from Local Print Service."
+                };
+            }
+
+            if (!response.ok || !serviceResult.success) {
+                throw new Error(
+                    serviceResult.message ||
+                    "Unable to submit print job."
+                );
+            }
+
+            res.json({
+                success: true,
+                message: "Print job submitted successfully.",
+                printer: printerName,
+                order: {
+                    orderId: orderId,
+                    status: "processing"
+                }
+            });
+
+        } catch (error) {
+
+            console.log("Print Order Error:", error.message);
+
+            // Restore pending status if the print request failed.
+
+            if (printStarted) {
+
+                try {
+
+                    await pool.query(
+                        `UPDATE orders
+                         SET status = 'pending'
+                         WHERE order_id = $1
+                           AND status = 'processing'`,
+                        [orderId]
+                    );
+
+                } catch (statusError) {
+
+                    console.log(
+                        "Print Status Recovery Error:",
+                        statusError.message
+                    );
+
+                }
+
+            }
+
+            res.status(502).json({
+                success: false,
+                message: error.message ||
+                    "Unable to send order to printer."
+            });
+
+        }
+
+    }
+);
 
 // ======================================
 // 3. OWNER LOGIN
