@@ -1,17 +1,199 @@
 
+const loginSection = document.getElementById("loginSection");
+const dashboardSection = document.getElementById("dashboardSection");
+
+const loginForm = document.getElementById("loginForm");
+const loginButton = document.getElementById("loginButton");
+const loginMessage = document.getElementById("loginMessage");
+
+const emailInput = document.getElementById("emailInput");
+const passwordInput = document.getElementById("passwordInput");
+
+const logoutButton = document.getElementById("logoutButton");
+
 const ordersTableBody = document.getElementById("ordersTableBody");
-
 const message = document.getElementById("message");
-
 const searchInput = document.getElementById("searchInput");
-
 const refreshButton = document.getElementById("refreshButton");
 
 let allOrders = [];
 
 
 // ======================================
-// 1. LOAD ORDERS
+// 1. SHOW LOGIN
+// ======================================
+
+function showLogin() {
+
+    loginSection.hidden = false;
+    dashboardSection.hidden = true;
+    logoutButton.hidden = true;
+
+}
+
+
+// ======================================
+// 2. SHOW DASHBOARD
+// ======================================
+
+function showDashboard() {
+
+    loginSection.hidden = true;
+    dashboardSection.hidden = false;
+    logoutButton.hidden = false;
+
+}
+
+
+// ======================================
+// 3. CHECK OWNER SESSION
+// ======================================
+
+async function checkSession() {
+
+    try {
+
+        const response = await fetch("/api/auth/me", {
+            credentials: "same-origin"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            showLogin();
+            return;
+        }
+
+        showDashboard();
+
+        loadOrders();
+
+    } catch (error) {
+
+        showLogin();
+
+        loginMessage.innerText =
+            "Unable to connect to the server.";
+
+        console.error(error);
+
+    }
+
+}
+
+
+// ======================================
+// 4. OWNER LOGIN
+// ======================================
+
+loginForm.addEventListener("submit", async function (event) {
+
+    event.preventDefault();
+
+    loginButton.disabled = true;
+    loginButton.innerText = "Logging in...";
+
+    loginMessage.innerText = "";
+
+    try {
+
+        const response = await fetch("/api/auth/login", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            credentials: "same-origin",
+
+            body: JSON.stringify({
+
+                email: emailInput.value,
+
+                password: passwordInput.value
+
+            })
+
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Login failed.");
+        }
+
+        passwordInput.value = "";
+
+        showDashboard();
+
+        loadOrders();
+
+    } catch (error) {
+
+        loginMessage.innerText = error.message;
+
+        console.error(error);
+
+    } finally {
+
+        loginButton.disabled = false;
+        loginButton.innerText = "Login";
+
+    }
+
+});
+
+
+// ======================================
+// 5. OWNER LOGOUT
+// ======================================
+
+logoutButton.addEventListener("click", async function () {
+
+    logoutButton.disabled = true;
+
+    try {
+
+        const response = await fetch("/api/auth/logout", {
+
+            method: "POST",
+
+            credentials: "same-origin"
+
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Logout failed.");
+        }
+
+        allOrders = [];
+
+        loginForm.reset();
+
+        showLogin();
+
+        loginMessage.innerText = "You have logged out successfully.";
+
+    } catch (error) {
+
+        alert("Logout failed: " + error.message);
+
+        console.error(error);
+
+    } finally {
+
+        logoutButton.disabled = false;
+
+    }
+
+});
+
+
+// ======================================
+// 6. LOAD ORDERS
 // ======================================
 
 async function loadOrders() {
@@ -20,12 +202,24 @@ async function loadOrders() {
 
     try {
 
-        const response = await fetch("/api/orders");
+        const response = await fetch("/api/orders", {
+            credentials: "same-origin"
+        });
 
         const result = await response.json();
 
+        if (response.status === 401) {
+
+            showLogin();
+
+            loginMessage.innerText = "Please login again.";
+
+            return;
+
+        }
+
         if (!response.ok || !result.success) {
-            throw new Error(result.message);
+            throw new Error(result.message || "Unable to load orders.");
         }
 
         allOrders = result.orders;
@@ -50,7 +244,7 @@ async function loadOrders() {
 
 
 // ======================================
-// 2. UPDATE STATISTICS
+// 7. UPDATE STATISTICS
 // ======================================
 
 function updateStatistics() {
@@ -71,7 +265,7 @@ function updateStatistics() {
 
 
 // ======================================
-// 3. DISPLAY ORDERS
+// 8. DISPLAY ORDERS
 // ======================================
 
 function displayOrders(orders) {
@@ -97,7 +291,6 @@ function displayOrders(orders) {
         const row = document.createElement("tr");
 
 
-        // Order ID
         const orderId = document.createElement("td");
 
         orderId.className = "order-id";
@@ -105,19 +298,16 @@ function displayOrders(orders) {
         orderId.innerText = order.order_id;
 
 
-        // Document Name
         const documentName = document.createElement("td");
 
         documentName.innerText = order.document_name;
 
 
-        // Selected Pages
         const pages = document.createElement("td");
 
         pages.innerText = order.selected_pages.length;
 
 
-        // Paper Size
         const paper = document.createElement("td");
 
         paper.innerText =
@@ -126,25 +316,21 @@ function displayOrders(orders) {
                 : order.paper_size;
 
 
-        // Print Color
         const color = document.createElement("td");
 
         color.innerText = order.print_color;
 
 
-        // Print Side
         const side = document.createElement("td");
 
         side.innerText = order.print_side;
 
 
-        // Estimated Price
         const price = document.createElement("td");
 
         price.innerText = "৳" + order.estimated_price;
 
 
-        // Order Status
         const statusCell = document.createElement("td");
 
         const statusSelect = document.createElement("select");
@@ -187,7 +373,6 @@ function displayOrders(orders) {
         statusCell.appendChild(statusSelect);
 
 
-        // Date
         const date = document.createElement("td");
 
         date.innerText = new Date(
@@ -195,7 +380,6 @@ function displayOrders(orders) {
         ).toLocaleString();
 
 
-        // PDF View / Print
         const pdfCell = document.createElement("td");
 
         if (order.file_storage_key) {
@@ -224,27 +408,16 @@ function displayOrders(orders) {
         }
 
 
-        // Add cells to row
         row.appendChild(orderId);
-
         row.appendChild(documentName);
-
         row.appendChild(pages);
-
         row.appendChild(paper);
-
         row.appendChild(color);
-
         row.appendChild(side);
-
         row.appendChild(price);
-
         row.appendChild(statusCell);
-
         row.appendChild(date);
-
         row.appendChild(pdfCell);
-
 
         ordersTableBody.appendChild(row);
 
@@ -254,7 +427,7 @@ function displayOrders(orders) {
 
 
 // ======================================
-// 4. UPDATE ORDER STATUS
+// 9. UPDATE ORDER STATUS
 // ======================================
 
 async function updateOrderStatus(orderId, newStatus, selectElement) {
@@ -283,6 +456,8 @@ async function updateOrderStatus(orderId, newStatus, selectElement) {
                     "Content-Type": "application/json"
                 },
 
+                credentials: "same-origin",
+
                 body: JSON.stringify({
                     status: newStatus
                 })
@@ -292,8 +467,18 @@ async function updateOrderStatus(orderId, newStatus, selectElement) {
 
         const result = await response.json();
 
+        if (response.status === 401) {
+
+            showLogin();
+
+            loginMessage.innerText = "Please login again.";
+
+            return;
+
+        }
+
         if (!response.ok || !result.success) {
-            throw new Error(result.message);
+            throw new Error(result.message || "Status update failed.");
         }
 
         currentOrder.status = newStatus;
@@ -321,7 +506,7 @@ async function updateOrderStatus(orderId, newStatus, selectElement) {
 
 
 // ======================================
-// 5. SEARCH ORDERS
+// 10. SEARCH ORDERS
 // ======================================
 
 searchInput.addEventListener("input", function () {
@@ -351,7 +536,7 @@ searchInput.addEventListener("input", function () {
 
 
 // ======================================
-// 6. REFRESH BUTTON
+// 11. REFRESH BUTTON
 // ======================================
 
 refreshButton.addEventListener("click", function () {
@@ -362,7 +547,7 @@ refreshButton.addEventListener("click", function () {
 
 
 // ======================================
-// 7. INITIAL LOAD
+// 12. INITIAL CHECK
 // ======================================
 
-loadOrders();
+checkSession();

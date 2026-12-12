@@ -236,13 +236,9 @@ app.post("/api/auth/logout", requireOwner, function (req, res) {
 
 app.get("/admin.html", function (req, res) {
 
-    if (!req.session || !req.session.ownerId) {
-        return res.status(401).send(
-            "Please login to access the Owner Dashboard."
-        );
-    }
-
-    res.sendFile(path.join(publicDirectory, "admin.html"));
+    res.sendFile(
+        path.join(publicDirectory, "admin.html")
+    );
 
 });
 
