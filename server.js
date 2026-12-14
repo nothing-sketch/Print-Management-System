@@ -1366,24 +1366,41 @@ async function cleanExpiredPDFs() {
     try {
 
         const result = await pool.query(`
-            UPDATE orders
-            SET file_storage_key = NULL
-            WHERE expires_at <= NOW()
-              AND file_storage_key IS NOT NULL
-            RETURNING file_storage_key
+            WITH expired_files AS (
+                SELECT order_id, file_storage_key
+                FROM orders
+                WHERE expires_at <= NOW()
+                  AND file_storage_key IS NOT NULL
+            ),
+
+            updated_orders AS (
+                UPDATE orders AS o
+                SET file_storage_key = NULL
+                FROM expired_files AS e
+                WHERE o.order_id = e.order_id
+                RETURNING e.file_storage_key
+            )
+
+            SELECT file_storage_key
+            FROM updated_orders
         `);
 
         for (let i = 0; i < result.rows.length; i++) {
 
+            const fileName = result.rows[i].file_storage_key;
+
+            if (!fileName || typeof fileName !== "string") {
+                continue;
+            }
+
             const filePath = path.join(
                 uploadDirectory,
-                result.rows[i].file_storage_key
+                fileName
             );
 
             if (fs.existsSync(filePath)) {
                 fs.unlinkSync(filePath);
             }
-
         }
 
         if (result.rows.length > 0) {
